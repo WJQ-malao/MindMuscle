@@ -79,11 +79,23 @@
       <div class="panel-foot">欢迎页过渡 · 登录成功后将进入系统</div>
     </main>
 
-    <!-- 登录成功欢迎过渡页（停留 ~2 秒后渐变进入系统） -->
+    <!-- 登录成功欢迎过渡页（科技风：深空底 + 网格 + 三环流转能量核，停留 ~2 秒后渐变进入系统） -->
     <transition name="splash">
       <div v-if="splash.show" class="splash" :class="{ leaving: splash.leaving }">
+        <div class="grid" />
+        <div class="orb o1" /><div class="orb o2" /><div class="orb o3" />
         <div class="splash-inner">
-          <div class="splash-logo">🏋️</div>
+          <div class="tech-logo">
+            <span class="ring r1" />
+            <span class="ring r2" />
+            <span class="ring r3" />
+            <span class="core">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff"
+                   stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9v6M7.5 6.5v11M16.5 6.5v11M20 9v6M7.5 12h9" />
+              </svg>
+            </span>
+          </div>
           <div class="splash-title">{{ splashText }}</div>
           <div class="splash-name">{{ splash.nickname }}</div>
           <div class="splash-bar"><i /></div>
@@ -345,43 +357,106 @@ function isMobile() {
 .submit:hover { opacity: 0.93; transform: translateY(-1px); }
 .panel-foot { margin-top: 18px; font-size: 12px; color: #b0b5bf; }
 
-/* ===== 欢迎过渡页 ===== */
+/* ===== 欢迎过渡页（科技风） ===== */
 .splash {
   position: fixed; inset: 0; z-index: 3000;
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(150deg, #4f7cff 0%, #6a5bf0 55%, #9456e8 100%);
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(79, 124, 255, 0.18), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 85% 85%, rgba(148, 86, 232, 0.16), transparent 60%),
+    #060a1c;
   transition: opacity 0.4s ease;
+  overflow: hidden;
 }
 .splash.leaving { opacity: 0; }
-.splash-inner { text-align: center; color: #fff; animation: pop 0.45s ease both; }
-.splash-logo {
-  width: 84px; height: 84px; margin: 0 auto 18px;
-  border-radius: 22px; background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  display: flex; align-items: center; justify-content: center; font-size: 44px;
-  backdrop-filter: blur(4px);
-  animation: pulse 1.6s ease-in-out infinite;
+
+/* 透视网格地面 */
+.grid {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(126, 168, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(126, 168, 255, 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse at center, #000 25%, transparent 78%);
+  animation: gridflow 6s linear infinite;
 }
-.splash-title { font-size: 20px; font-weight: 700; letter-spacing: 2px; }
-.splash-name { font-size: 14px; opacity: 0.85; margin-top: 8px; }
+@keyframes gridflow {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 44px 44px, 44px 44px; }
+}
+
+/* 漂浮能量光晕 */
+.orb { position: absolute; border-radius: 50%; filter: blur(70px); mix-blend-mode: screen; pointer-events: none; }
+.o1 { width: 340px; height: 340px; background: rgba(56, 120, 255, 0.35); top: -80px; left: -60px; animation: orbdrift 9s ease-in-out infinite; }
+.o2 { width: 280px; height: 280px; background: rgba(148, 86, 232, 0.30); bottom: -60px; right: -40px; animation: orbdrift 11s ease-in-out infinite reverse; }
+.o3 { width: 200px; height: 200px; background: rgba(0, 220, 255, 0.22); top: 55%; left: 60%; animation: orbdrift 13s ease-in-out infinite; }
+@keyframes orbdrift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(36px, -28px) scale(1.12); }
+}
+
+.splash-inner { text-align: center; color: #fff; animation: pop 0.45s ease both; }
+
+/* 三环流转能量核 */
+.tech-logo { position: relative; width: 118px; height: 118px; margin: 0 auto 30px; }
+.ring {
+  position: absolute; border-radius: 50%;
+  /* 用 mask 削出细环，conic 渐变形成流转弧光 */
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+.r1 {
+  inset: 0;
+  background: conic-gradient(from 0deg, transparent 0deg, transparent 240deg, #4f9cff 310deg, #9ef3ff 345deg, transparent 360deg);
+  animation: spin 1.6s linear infinite;
+}
+.r2 {
+  inset: 11px;
+  background: conic-gradient(from 180deg, transparent 0deg, transparent 220deg, #a06bff 300deg, #ff9ef0 340deg, transparent 360deg);
+  animation: spin 2.4s linear infinite reverse;
+}
+.r3 {
+  inset: 22px;
+  background: conic-gradient(from 90deg, transparent 0deg, transparent 200deg, #22e6ff 290deg, #baffff 340deg, transparent 360deg);
+  animation: spin 3.2s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.core {
+  position: absolute; inset: 36px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, rgba(158, 243, 255, 0.85), #4f7cff 58%, #9456e8);
+  box-shadow: 0 0 28px rgba(79, 156, 255, 0.75), 0 0 80px rgba(79, 156, 255, 0.35), inset 0 0 14px rgba(255, 255, 255, 0.45);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800; letter-spacing: 1px;
+  animation: corepulse 1.8s ease-in-out infinite;
+}
+@keyframes corepulse {
+  0%, 100% { box-shadow: 0 0 24px rgba(79, 156, 255, 0.65), 0 0 70px rgba(79, 156, 255, 0.3), inset 0 0 14px rgba(255, 255, 255, 0.45); }
+  50% { box-shadow: 0 0 38px rgba(126, 240, 255, 0.9), 0 0 110px rgba(79, 156, 255, 0.45), inset 0 0 18px rgba(255, 255, 255, 0.65); }
+}
+
+.splash-title {
+  font-size: 21px; font-weight: 700; letter-spacing: 6px;
+  text-shadow: 0 0 18px rgba(126, 240, 255, 0.55);
+}
+.splash-name { font-size: 14px; opacity: 0.75; margin-top: 10px; letter-spacing: 2px; }
 .splash-bar {
-  width: 200px; height: 4px; margin: 26px auto 12px;
-  background: rgba(255, 255, 255, 0.25); border-radius: 4px; overflow: hidden;
+  width: 220px; height: 3px; margin: 30px auto 12px;
+  background: rgba(255, 255, 255, 0.12); border-radius: 4px; overflow: hidden;
 }
 .splash-bar i {
-  display: block; height: 100%; width: 0;
-  background: #fff; border-radius: 4px;
-  animation: fill 1.55s linear forwards;
+  display: block; height: 100%; width: 0; border-radius: 4px;
+  background: linear-gradient(90deg, #22e6ff, #4f9cff, #a06bff, #22e6ff);
+  background-size: 200% 100%;
+  animation: fill 1.55s linear forwards, shimmer 1.1s linear infinite;
+  box-shadow: 0 0 10px rgba(79, 156, 255, 0.8);
 }
-.splash-tip { font-size: 12px; opacity: 0.7; }
 @keyframes fill { to { width: 100%; } }
+@keyframes shimmer { from { background-position: 0% 0; } to { background-position: -200% 0; } }
+.splash-tip { font-size: 12px; opacity: 0.6; letter-spacing: 3px; }
 @keyframes pop {
   from { opacity: 0; transform: translateY(14px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
 }
 
 /* 窄屏：隐藏左侧，保留浅色底与漂浮装饰 */
