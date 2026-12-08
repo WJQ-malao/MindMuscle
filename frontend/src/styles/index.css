@@ -77,3 +77,23 @@ body {
 }
 .mm-page-enter-from { opacity: 0; transform: translateY(10px); }
 .mm-page-leave-to { opacity: 0; transform: translateY(-6px); }
+
+/* 日期选择器：有训练/饮食数据的日期显示蓝点 */
+.el-date-table td.mm-marked-date .el-date-table-cell__text {
+  position: relative;
+}
+.el-date-table td.mm-marked-date .el-date-table-cell__text::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #409eff;
+  transform: translateX(-50%);
+}
+.el-date-table td.mm-marked-date.current .el-date-table-cell__text::after,
+.el-date-table td.mm-marked-date.selected .el-date-table-cell__text::after {
+  background: #fff;
+}

@@ -146,6 +146,11 @@ export interface AdminNotice {
   createTime: string
 }
 
+export interface CalendarMarks {
+  trainingDates: string[]
+  dietDates: string[]
+}
+
 export const authApi = {
   login: (data: { username: string; password: string }) => request.post('/auth/login', data),
   register: (data: { username: string; password: string; nickname?: string; heightCm?: number }) =>
@@ -416,4 +421,9 @@ export const noticeApi = {
   unreadCount: (): Promise<any> => request.get('/notices/unread-count'),
   markRead: (noticeId: number) => request.put(`/notices/${noticeId}/read`),
   markAllRead: () => request.put('/notices/read-all'),
+}
+
+export const calendarApi = {
+  marks: (start: string, end: string): Promise<any> =>
+    request.get('/calendar/marks', { params: { start, end } }),
 }

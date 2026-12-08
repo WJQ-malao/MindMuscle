@@ -10,6 +10,7 @@
         <div class="plan-head">
           <el-date-picker v-model="pickedDate" type="date" value-format="YYYY-MM-DD" :clearable="false"
                           :editable="false" placeholder="选择日期" style="width: 150px"
+                          :cell-class-name="cellClassName" @panel-change="onPanelChange"
                           @change="onDatePicked" />
           <span class="plan-week">{{ isCurrentWeek ? '本周 ' : '' }}{{ currentWeekRange }}</span>
         </div>
@@ -142,6 +143,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { workoutApi, archiveApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../api'
 import ExercisePicker, { type ApplyDiff, type BasketItem } from './ExercisePicker.vue'
+import { useDateMarks } from '../utils/useDateMarks'
 
 const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const days = [1, 2, 3, 4, 5, 6, 7].map((v) => ({ value: v, label: dayNames[v] }))
@@ -153,6 +155,7 @@ const fmtISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d
 const fmtMD = (d: Date) => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`
 const todayISO = fmtISO(new Date())
 const pickedDate = ref(todayISO)
+const { loadMonth: loadMarkedDates, cellClassName, onPanelChange } = useDateMarks('training')
 
 function mondayOf(d: Date) {
   const mon = new Date(d)
@@ -278,6 +281,7 @@ function onDatePicked(val: string) {
   day.value = String(d.getDay() || 7)
   loadChecked()
   loadFatigue()
+  loadMarkedDates(val)
 }
 
 function onTabChange() {
@@ -352,6 +356,7 @@ async function onPickerApply(diff: ApplyDiff) {
   pickerVisible.value = false
   loadItems()
   loadFatigue()
+  loadMarkedDates(pickedDate.value)
 }
 
 async function savePlan() {
@@ -374,6 +379,7 @@ async function savePlan() {
     ElMessage.success('计划已创建，动作已分配到各训练日，可进入编辑模式微调')
     newPlanVisible.value = false
     await load()
+    loadMarkedDates(pickedDate.value)
   } finally {
     planSaving.value = false
   }
@@ -441,7 +447,9 @@ async function undoSet(row: WorkoutItem, setNo: number) {
   await loadChecked()
 }
 
-onMounted(load)
+onMounted(async () => {
+  await Promise.all([load(), loadMarkedDates(pickedDate.value)])
+})
 </script>
 
 <style scoped>

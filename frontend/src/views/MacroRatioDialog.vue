@@ -24,6 +24,7 @@
       </div>
 
       <div class="bar-hint">拖动进度条修改各营养素占比</div>
+      <div class="effective-tip">保存后从今天开始生效，历史日期继续使用原目标。</div>
 
       <div class="dialog-actions">
         <el-button text type="primary" @click="useRecommendation">恢复推荐比例</el-button>
@@ -236,6 +237,7 @@ function round1(value: number): number {
 }
 .ratio-handle:focus-visible { outline: 3px solid rgba(64, 158, 255, 0.4); }
 .bar-hint { text-align: center; color: #a0a4ad; font-size: 12px; margin-top: 16px; }
+.effective-tip { text-align: center; color: #b6bac2; font-size: 11px; margin-top: 5px; }
 .dialog-actions { text-align: right; margin-top: 8px; }
 .dialog-actions :deep(.el-button) { padding-right: 0; }
 @media (max-width: 560px) {

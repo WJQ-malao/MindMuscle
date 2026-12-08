@@ -21,6 +21,7 @@
       <div class="plan-week m-week-row">
         <el-date-picker v-model="pickedDate" type="date" value-format="YYYY-MM-DD" :clearable="false"
                         :editable="false" placeholder="选择日期" size="small" style="width: 150px"
+                        :cell-class-name="cellClassName" @panel-change="onPanelChange"
                         @change="onDatePicked" />
         <span>{{ isCurrentWeek ? '本周 ' : '' }}{{ currentWeekRange }}</span>
       </div>
@@ -122,6 +123,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { workoutApi, archiveApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../../api'
 import ExercisePicker, { type ApplyDiff, type BasketItem } from '../ExercisePicker.vue'
+import { useDateMarks } from '../../utils/useDateMarks'
 
 const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const days = [1, 2, 3, 4, 5, 6, 7].map((v) => ({ value: v, label: dayNames[v] }))
@@ -133,6 +135,7 @@ const fmtISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d
 const fmtMD = (d: Date) => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`
 const todayISO = fmtISO(new Date())
 const pickedDate = ref(todayISO)
+const { loadMonth: loadMarkedDates, cellClassName, onPanelChange } = useDateMarks('training')
 
 function mondayOf(d: Date) {
   const mon = new Date(d)
@@ -170,6 +173,7 @@ function onDatePicked(val: string) {
   day.value = String(d.getDay() || 7)
   loadChecked()
   loadFatigue()
+  loadMarkedDates(val)
 }
 
 const activePlan = ref<WorkoutPlan>()
@@ -265,6 +269,7 @@ async function onPickerApply(diff: ApplyDiff) {
   const it: any = await workoutApi.items(activePlan.value.id)
   items.value = it.data
   await loadFatigue()
+  loadMarkedDates(pickedDate.value)
 }
 
 function onBasketFinish(selected: BasketItem[]) {
@@ -385,6 +390,7 @@ async function undoSet(item: WorkoutItem, setNo: number) {
 onMounted(async () => {
   load()
   loadChecked()
+  loadMarkedDates(pickedDate.value)
 })
 </script>
 

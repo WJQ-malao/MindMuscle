@@ -47,6 +47,7 @@ services:
       - ./发版/2026-12-08/20261208100000_food_expand.sql:/docker-entrypoint-initdb.d/16_food_expand.sql:ro
       - ./发版/2026-12-08/20261208110000_notice.sql:/docker-entrypoint-initdb.d/17_notice.sql:ro
       - ./发版/2026-12-08/20261208120000_fatigue_notice.sql:/docker-entrypoint-initdb.d/18_fatigue_notice.sql:ro
+      - ./发版/2026-12-08/20261208130000_nutrition_goal_history.sql:/docker-entrypoint-initdb.d/19_nutrition_goal_history.sql:ro
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p$${MYSQL_ROOT_PASSWORD}"]

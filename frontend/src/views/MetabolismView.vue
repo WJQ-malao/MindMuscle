@@ -10,6 +10,7 @@
     <div class="mm-page-header">
       <h2>代谢计算</h2>
       <div class="sub">完善身体资料，计算基础代谢、日常消耗与每日营养目标</div>
+      <div class="effective-tip">修改营养目标从今天开始生效，历史日期仍使用当时的目标。</div>
     </div>
 
     <el-card shadow="hover" class="metabolism-card">
@@ -211,6 +212,7 @@ onMounted(loadProfileAndGoal)
 .metabolism-page { max-width: 960px; margin: 0 auto; }
 .back-row { margin-bottom: 8px; }
 .back-row :deep(.el-button) { padding-left: 0; }
+.effective-tip { color: #9aa0aa; font-size: 12px; margin-top: 7px; }
 .metabolism-card { margin-bottom: 20px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .metabolism-form { max-width: 680px; }

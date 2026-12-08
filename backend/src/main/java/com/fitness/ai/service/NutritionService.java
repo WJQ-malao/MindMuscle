@@ -110,19 +110,34 @@ public class NutritionService {
         }
     }
 
+    /** 今天正在使用的目标 */
     public NutritionGoal getGoal(Long userId) {
+        return getGoal(userId, LocalDate.now());
+    }
+
+    /** 指定日期正在使用的目标：取生效日期不晚于该日的最新版本 */
+    public NutritionGoal getGoal(Long userId, LocalDate date) {
         return nutritionGoalMapper.selectOne(new LambdaQueryWrapper<NutritionGoal>()
                 .eq(NutritionGoal::getUserId, userId)
+                .le(NutritionGoal::getEffectiveDate, date)
+                .orderByDesc(NutritionGoal::getEffectiveDate)
+                .orderByDesc(NutritionGoal::getId)
                 .last("LIMIT 1"));
     }
 
     @Transactional
     public NutritionGoal saveGoal(Long userId, NutritionGoalRequest request) {
         String goalType = normalizeGoalType(request.goalType());
-        NutritionGoal goal = getGoal(userId);
+        LocalDate today = LocalDate.now();
+        // 同一天重复修改只更新当天版本，历史版本保持不动
+        NutritionGoal goal = nutritionGoalMapper.selectOne(new LambdaQueryWrapper<NutritionGoal>()
+                .eq(NutritionGoal::getUserId, userId)
+                .eq(NutritionGoal::getEffectiveDate, today)
+                .last("LIMIT 1"));
         if (goal == null) {
             goal = new NutritionGoal();
             goal.setUserId(userId);
+            goal.setEffectiveDate(today);
         }
         goal.setGoalType(goalType);
         goal.setCalorieTarget(round1(request.calorieTarget()));
@@ -141,7 +156,7 @@ public class NutritionService {
         LocalDate day = date == null ? LocalDate.now() : date;
         List<DietRecord> records = listRecords(userId, day);
         NutritionSummary totals = sum(records);
-        NutritionGoal goal = getGoal(userId);
+        NutritionGoal goal = getGoal(userId, day);
         NutritionSummary remaining = goal == null ? null : new NutritionSummary(
                 round1(goal.getCalorieTarget() - totals.calories()),
                 round1(goal.getProteinTarget() - totals.protein()),
@@ -183,10 +198,10 @@ public class NutritionService {
                 + ("MALE".equals(user.getGender()) ? 5 : -161);
         double tdee = bmr * ACTIVITY_FACTORS.get(user.getActivityLevel());
 
+        NutritionGoal currentGoal = getGoal(userId);
         String goalType = requestedGoalType == null || requestedGoalType.isBlank()
-                ? (getGoal(userId) == null ? "MAINTAIN" : getGoal(userId).getGoalType())
-                : normalizeGoalType(requestedGoalType);
-        double calorieTarget = switch (goalType) {
+                ? (currentGoal == null ? "MAINTAIN" : currentGoal.getGoalType())
+                : normalizeGoalType(requestedGoalType);        double calorieTarget = switch (goalType) {
             case "LOSE_FAT" -> tdee - 300;
             case "MUSCLE_GAIN" -> tdee + 300;
             default -> tdee;

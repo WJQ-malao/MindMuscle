@@ -17,7 +17,8 @@
         <div class="setting-item">
           <span>记录日期</span>
           <el-date-picker v-model="recordDate" type="date" value-format="YYYY-MM-DD"
-                          :clearable="false" :disabled-date="disableFuture" style="width: 160px" />
+                          :clearable="false" :disabled-date="disableFuture" style="width: 160px"
+                          :cell-class-name="cellClassName" @panel-change="onPanelChange" />
         </div>
         <div class="setting-item">
           <span>餐次</span>
@@ -146,6 +147,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { dietApi, foodApi, type FoodItem } from '../api'
+import { useDateMarks } from '../utils/useDateMarks'
 
 interface BasketFood {
   uid: number
@@ -189,6 +191,7 @@ function localDate(): string {
 
 const today = localDate()
 const recordDate = ref(typeof route.query.date === 'string' ? route.query.date : today)
+const { loadMonth: loadMarkedDates, cellClassName, onPanelChange } = useDateMarks('diet')
 const mealType = ref('BREAKFAST')
 const keyword = ref('')
 const category = ref('全部')
@@ -328,7 +331,9 @@ async function saveAll() {
   }
 }
 
-onMounted(loadFoods)
+onMounted(async () => {
+  await Promise.all([loadFoods(), loadMarkedDates(recordDate.value)])
+})
 </script>
 
 <style scoped>

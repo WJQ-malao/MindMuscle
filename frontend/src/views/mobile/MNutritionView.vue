@@ -8,7 +8,8 @@
         </div>
         <el-date-picker v-model="selectedDate" type="date" value-format="YYYY-MM-DD"
                         :disabled-date="disableFuture" size="small" class="date-picker"
-                        @change="loadDaily" />
+                        :cell-class-name="cellClassName" @panel-change="onPanelChange"
+                        @change="onDateChange" />
       </div>
       <div class="calorie-main">
         <span class="big">{{ daily.totals.calories }}</span>
@@ -79,6 +80,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import MacroRatioDialog from '../MacroRatioDialog.vue'
+import { useDateMarks } from '../../utils/useDateMarks'
 import {
   dietApi,
   nutritionApi,
@@ -104,6 +106,7 @@ function localDate(): string {
 
 const selectedDate = ref(typeof route.query.date === 'string' ? route.query.date : localDate())
 const ratioVisible = ref(false)
+const { loadMonth: loadMarkedDates, cellClassName, onPanelChange } = useDateMarks('diet')
 const daily = ref<DailyNutrition>({
   date: selectedDate.value,
   records: [],
@@ -149,6 +152,11 @@ async function loadDaily() {
   daily.value = res.data
 }
 
+function onDateChange() {
+  loadDaily()
+  loadMarkedDates(selectedDate.value)
+}
+
 function goRecord() {
   router.push({ path: '/m/nutrition/record', query: { date: selectedDate.value } })
 }
@@ -157,9 +165,12 @@ async function removeRecord(record: DietRecord) {
   await ElMessageBox.confirm(`删除「${record.foodName}」这条记录吗？`, '提示', { type: 'warning' })
   await dietApi.remove(record.id)
   await loadDaily()
+  loadMarkedDates(selectedDate.value)
 }
 
-onMounted(loadDaily)
+onMounted(async () => {
+  await Promise.all([loadDaily(), loadMarkedDates(selectedDate.value)])
+})
 </script>
 
 <style scoped>
