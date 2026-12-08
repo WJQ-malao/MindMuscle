@@ -37,6 +37,78 @@ export interface KnowledgeFile {
   createTime: string
 }
 
+export interface FoodItem {
+  id: number
+  name: string
+  category: string
+  caloriesPer100g: number
+  proteinPer100g: number
+  carbsPer100g: number
+  fatPer100g: number
+  dataSource?: string
+}
+
+export interface DietRecord {
+  id: number
+  recordDate: string
+  mealType: string
+  foodId: number
+  foodName: string
+  amountGrams: number
+  calories: number
+  proteinG: number
+  carbsG: number
+  fatG: number
+}
+
+export interface NutritionGoal {
+  id: number
+  goalType: string
+  calorieTarget: number
+  proteinTarget: number
+  carbsTarget: number
+  fatTarget: number
+}
+
+export interface NutritionSummary {
+  calories: number
+  protein: number
+  carbs: number
+  fat: number
+}
+
+export interface DailyNutrition {
+  date: string
+  records: DietRecord[]
+  totals: NutritionSummary
+  goal: NutritionGoal | null
+  remaining: NutritionSummary | null
+}
+
+export interface CalorieBudget {
+  bmr: number
+  tdee: number
+  goalType: string
+  calorieTarget: number
+  proteinTarget: number
+  carbsTarget: number
+  fatTarget: number
+  weightKg: number
+  heightCm: number
+  age: number
+  activityLevel: string
+  formula: string
+  note: string
+}
+
+export interface UserProfile {
+  weightKg?: number | null
+  heightCm?: number | null
+  gender?: string | null
+  birthDate?: string | null
+  activityLevel?: string | null
+}
+
 export const authApi = {
   login: (data: { username: string; password: string }) => request.post('/auth/login', data),
   register: (data: { username: string; password: string; nickname?: string; heightCm?: number }) =>
@@ -244,7 +316,7 @@ export const chatApi = {
   },
 }
 
-/** 个人资料：头像上传（裁剪后的 JPEG Blob） */
+/** 个人资料：头像上传（裁剪后的 JPEG Blob）与热量预算资料 */
 export const userApi = {
   uploadAvatar: (blob: Blob) => {
     const form = new FormData()
@@ -253,4 +325,38 @@ export const userApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
+  profile: (): Promise<any> => request.get('/user/profile'),
+  updateProfile: (data: UserProfile): Promise<any> => request.put('/user/profile', data),
+}
+
+export const foodApi = {
+  list: (keyword?: string): Promise<any> =>
+    request.get('/foods', { params: keyword ? { keyword } : {} }),
+}
+
+export const dietApi = {
+  add: (data: {
+    recordDate?: string
+    mealType: string
+    foodId: number
+    amountGrams: number
+  }) => request.post('/diets', data),
+  list: (date?: string): Promise<any> =>
+    request.get('/diets', { params: date ? { date } : {} }),
+  remove: (id: number) => request.delete(`/diets/${id}`),
+}
+
+export const nutritionApi = {
+  daily: (date?: string): Promise<any> =>
+    request.get('/nutrition/daily', { params: date ? { date } : {} }),
+  goal: (): Promise<any> => request.get('/nutrition/goal'),
+  saveGoal: (data: {
+    goalType: string
+    calorieTarget: number
+    proteinTarget: number
+    carbsTarget: number
+    fatTarget: number
+  }) => request.put('/nutrition/goal', data),
+  budget: (goalType?: string): Promise<any> =>
+    request.get('/nutrition/budget', { params: goalType ? { goalType } : {} }),
 }

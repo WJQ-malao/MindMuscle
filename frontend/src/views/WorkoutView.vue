@@ -7,7 +7,7 @@
     <el-card shadow="hover">
       <!-- 一天一计划：计划始终为当前 ACTIVE 计划；上方日期选择器可切换查看任意一周，停留于选中的那天（历史周打卡只读） -->
       <div class="toolbar">
-        <div v-if="currentPlan?.weekStart" class="plan-head">
+        <div class="plan-head">
           <el-date-picker v-model="pickedDate" type="date" value-format="YYYY-MM-DD" :clearable="false"
                           :editable="false" placeholder="选择日期" style="width: 150px"
                           @change="onDatePicked" />
@@ -22,7 +22,7 @@
         </div>
       </div>
 
-      <el-tabs v-if="items.length" v-model="day" @tab-change="loadChecked">
+      <el-tabs v-model="day" @tab-change="loadChecked">
         <el-tab-pane v-for="(d, idx) in days" :key="d.value" :name="String(d.value)">
           <template #label>
             <span class="tab-label" :class="{ today: isTabToday(idx) }">
@@ -30,7 +30,7 @@
               <span v-if="!itemsByDay(d.value).length" class="day-dot" title="未安排"></span>
             </span>
           </template>
-          <el-table :data="itemsByDay(d.value)" stripe>
+          <el-table v-if="itemsByDay(d.value).length" :data="itemsByDay(d.value)" stripe>
             <el-table-column prop="exerciseName" label="动作" min-width="160" />
             <el-table-column prop="muscleGroup" label="肌群" width="90" />
             <el-table-column label="安排" width="190">
@@ -53,17 +53,20 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-empty v-if="!itemsByDay(d.value).length" :image-size="60" description="这天是休息日" />
+          <el-empty v-else :image-size="60"
+                    :description="currentPlan ? '这天还没有训练安排' : '这天还没有训练计划'">
+            <div class="empty-actions">
+              <el-button v-if="currentPlan" type="primary" plain @click="openDayPicker">
+                为这天添加动作
+              </el-button>
+              <template v-else>
+                <el-button type="primary" @click="openNewPlanPicker">为这天创建计划</el-button>
+                <el-button @click="$router.push('/chat')">让 AI 帮你生成</el-button>
+              </template>
+            </div>
+          </el-empty>
         </el-tab-pane>
       </el-tabs>
-      <el-empty v-else-if="!loading && !plans.length" description="还没有训练计划">
-        <el-button type="primary" @click="openNewPlanPicker">创建计划</el-button>
-        <el-button @click="$router.push('/chat')">让 AI 帮你生成</el-button>
-      </el-empty>
-      <el-empty v-else-if="!loading" description="这个计划还没有动作，编辑添加或重新创建">
-        <el-button type="primary" plain @click="openDayPicker">编辑计划</el-button>
-        <el-button type="primary" @click="openNewPlanPicker">创建计划</el-button>
-      </el-empty>
     </el-card>
 
     <!-- 动作选择器：创建计划(周维度) / 按天编辑 双模式 -->
@@ -415,6 +418,7 @@ onMounted(load)
 .plan-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .plan-week { color: #909399; font-size: 13px; }
 .toolbar-right { display: flex; gap: 10px; }
+.empty-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 .tab-label { display: inline-flex; align-items: center; gap: 5px; }
 .tab-label.today { color: #409eff; font-weight: 600; }
 .day-badge {

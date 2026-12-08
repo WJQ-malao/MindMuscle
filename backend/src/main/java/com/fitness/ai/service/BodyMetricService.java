@@ -46,6 +46,25 @@ public class BodyMetricService {
                 .last("LIMIT 1"));
     }
 
+    /** 更新今日体重；当天已有记录则覆盖，避免资料页重复保存产生多条记录 */
+    public BodyMetric upsertTodayWeight(Long userId, Double weightKg) {
+        if (weightKg == null) {
+            return null;
+        }
+        LocalDate today = LocalDate.now();
+        BodyMetric existing = bodyMetricMapper.selectOne(new LambdaQueryWrapper<BodyMetric>()
+                .eq(BodyMetric::getUserId, userId)
+                .eq(BodyMetric::getRecordDate, today)
+                .orderByDesc(BodyMetric::getId)
+                .last("LIMIT 1"));
+        if (existing == null) {
+            return add(userId, weightKg, null, today);
+        }
+        existing.setWeightKg(weightKg);
+        bodyMetricMapper.updateById(existing);
+        return existing;
+    }
+
     public void delete(Long userId, Long id) {
         bodyMetricMapper.delete(new LambdaQueryWrapper<BodyMetric>()
                 .eq(BodyMetric::getId, id)

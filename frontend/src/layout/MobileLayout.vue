@@ -23,6 +23,7 @@ interface TabItem { path: string; icon: string; label: string; match?: boolean }
 const userTabs: TabItem[] = [
   { path: '/m/home', icon: '📊', label: '数据看板' },
   { path: '/m/chat', icon: '🤖', label: 'AI教练' },
+  { path: '/m/nutrition', icon: '🍽️', label: '饮食', match: true },
   { path: '/m/train', icon: '🏋️', label: '训练计划' },
   { path: '/m/profile', icon: '👤', label: '我的' },
 ]

@@ -2,7 +2,7 @@
   <el-container class="layout">
     <el-aside width="220px" class="aside">
       <div class="logo">🏋️ MindMuscle</div>
-      <el-menu :default-active="$route.path" router background-color="#1f2d3d" text-color="#bfcbd9"
+      <el-menu :default-active="activeMenu" router background-color="#1f2d3d" text-color="#bfcbd9"
                active-text-color="#409eff">
         <!-- ===== 管理员：平台管理菜单 ===== -->
         <template v-if="role === 'ADMIN'">
@@ -16,6 +16,7 @@
           <el-menu-item index="/dashboard"><el-icon><DataLine /></el-icon>数据看板</el-menu-item>
           <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon>AI 教练</el-menu-item>
           <el-menu-item index="/workout"><el-icon><Calendar /></el-icon>训练计划</el-menu-item>
+          <el-menu-item index="/nutrition"><el-icon><Food /></el-icon>饮食营养</el-menu-item>
           <el-menu-item index="/metrics"><el-icon><Odometer /></el-icon>我的</el-menu-item>
         </template>
       </el-menu>
@@ -61,6 +62,7 @@ const nickname = ref(localStorage.getItem('nickname') || '用户')
 const role = ref(localStorage.getItem('role') || 'USER')
 const avatar = ref(localStorage.getItem('avatar') || '')
 const avatarUploadRef = ref<InstanceType<typeof AvatarUpload>>()
+const activeMenu = computed(() => (route.path.startsWith('/nutrition') ? '/nutrition' : route.path))
 const pageTitle = computed(() => {
   if (role.value === 'ADMIN' && route.path === '/dashboard') return '平台概览'
   // 「我的」页标题展示当前用户名字

@@ -1,11 +1,16 @@
 package com.fitness.ai.tools;
 
+import com.fitness.ai.dto.CalorieBudgetResponse;
+import com.fitness.ai.dto.DietRecordRequest;
 import com.fitness.ai.entity.BodyMetric;
 import com.fitness.ai.entity.Checkin;
+import com.fitness.ai.entity.DietRecord;
+import com.fitness.ai.entity.FoodItem;
 import com.fitness.ai.entity.User;
 import com.fitness.ai.entity.WorkoutPlan;
 import com.fitness.ai.mapper.UserMapper;
 import com.fitness.ai.service.BodyMetricService;
+import com.fitness.ai.service.NutritionService;
 import com.fitness.ai.service.WorkoutService;
 import com.fitness.ai.util.UserContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -26,13 +31,16 @@ public class FitnessTools {
 
     private final BodyMetricService bodyMetricService;
     private final WorkoutService workoutService;
+    private final NutritionService nutritionService;
     private final UserMapper userMapper;
 
     public FitnessTools(BodyMetricService bodyMetricService,
                         WorkoutService workoutService,
+                        NutritionService nutritionService,
                         UserMapper userMapper) {
         this.bodyMetricService = bodyMetricService;
         this.workoutService = workoutService;
+        this.nutritionService = nutritionService;
         this.userMapper = userMapper;
     }
 
@@ -117,5 +125,57 @@ public class FitnessTools {
                 .map(c -> String.format("%s：%d组x%d次，重量%.1fkg",
                         c.getCheckinDate(), c.getSetsDone(), c.getRepsDone(), c.getWeightUsed()))
                 .collect(Collectors.joining("\n"));
+    }
+
+    @Tool(description = "搜索食物库，返回食物ID、名称及每100g的热量、蛋白质、碳水、脂肪。" +
+            "记录饮食前先用此工具找到准确食物ID。")
+    public String searchFoods(@ToolParam(description = "食物名称关键词，如：鸡胸、米饭") String keyword) {
+        List<FoodItem> foods = nutritionService.searchFoods(keyword, 10);
+        if (foods.isEmpty()) {
+            return "没有找到匹配的食物，可换一个更短的关键词。";
+        }
+        return foods.stream()
+                .map(f -> String.format("ID %d：%s，每100g %.1f kcal、蛋白质%.1fg、碳水%.1fg、脂肪%.1fg",
+                        f.getId(), f.getName(), f.getCaloriesPer100g(), f.getProteinPer100g(),
+                        f.getCarbsPer100g(), f.getFatPer100g()))
+                .collect(Collectors.joining("\n"));
+    }
+
+    @Tool(description = "为当前用户记录一项饮食。foodId 必须来自 searchFoods 的返回结果；" +
+            "amountGrams 为食用重量（克）；mealType 为 BREAKFAST/LUNCH/DINNER/SNACK。" +
+            "营养值由 Java 按食物库自动计算。")
+    public String recordDiet(@ToolParam(description = "食物ID") Long foodId,
+                             @ToolParam(description = "食用重量，单位克") double amountGrams,
+                             @ToolParam(description = "餐次：BREAKFAST/LUNCH/DINNER/SNACK") String mealType) {
+        try {
+            DietRecord record = nutritionService.addRecord(UserContext.getUserId(),
+                    new DietRecordRequest(null, mealType, foodId, amountGrams));
+            return String.format("已记录：%s %.1fg，摄入 %.1f kcal、蛋白质 %.1fg、碳水 %.1fg、脂肪 %.1fg。",
+                    record.getFoodName(), record.getAmountGrams(), record.getCalories(),
+                    record.getProteinG(), record.getCarbsG(), record.getFatG());
+        } catch (IllegalArgumentException e) {
+            return "ERROR: " + e.getMessage();
+        }
+    }
+
+    @Tool(description = "查询当前用户今天的饮食记录、已摄入营养、每日目标和剩余额度。" +
+            "当用户问今天吃了多少、热量是否超标、还剩多少蛋白质时调用。")
+    public String getTodayNutrition() {
+        return nutritionService.summarizeDaily(UserContext.getUserId(), java.time.LocalDate.now());
+    }
+
+    @Tool(description = "根据当前用户的身高、体重、年龄、性别和活动量计算每日热量及营养目标。" +
+            "goalType 可选 LOSE_FAT/MAINTAIN/MUSCLE_GAIN，不传则使用已保存目标或维持体重。")
+    public String getCalorieBudget(@ToolParam(description = "目标类型：LOSE_FAT/MAINTAIN/MUSCLE_GAIN",
+            required = false) String goalType) {
+        try {
+            CalorieBudgetResponse budget = nutritionService.calculateBudget(UserContext.getUserId(), goalType);
+            return String.format("基础代谢 %.1f kcal，日常消耗约 %.1f kcal；" +
+                            "每日建议摄入 %.1f kcal、蛋白质 %.1fg、碳水 %.1fg、脂肪 %.1fg。%s",
+                    budget.bmr(), budget.tdee(), budget.calorieTarget(), budget.proteinTarget(),
+                    budget.carbsTarget(), budget.fatTarget(), budget.note());
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return "ERROR: " + e.getMessage();
+        }
     }
 }

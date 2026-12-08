@@ -20,6 +20,8 @@ const router = createRouter({
         { path: 'chat', component: () => import('../views/ChatView.vue'), meta: { title: 'AI 教练' } },
         { path: 'metrics', component: () => import('../views/BodyMetricView.vue'), meta: { title: '我的' } },
         { path: 'workout', component: () => import('../views/WorkoutView.vue'), meta: { title: '训练计划' } },
+        { path: 'nutrition', component: () => import('../views/NutritionView.vue'), meta: { title: '饮食营养' } },
+        { path: 'nutrition/metabolism', component: () => import('../views/MetabolismView.vue'), meta: { title: '代谢计算' } },
         { path: 'knowledge', component: () => import('../views/KnowledgeView.vue'), meta: { title: '知识库管理', admin: true } },
         { path: 'admin/users', component: () => import('../views/AdminUsersView.vue'), meta: { title: '用户管理', admin: true } },
         { path: 'admin/exercises', component: () => import('../views/AdminExercisesView.vue'), meta: { title: '动作库管理', admin: true } },
@@ -33,6 +35,8 @@ const router = createRouter({
       children: [
         { path: 'home', component: () => import('../views/mobile/MHomeView.vue'), meta: { title: '首页', tab: true } },
         { path: 'chat', component: () => import('../views/mobile/MChatView.vue'), meta: { title: 'AI 教练', tab: true } },
+        { path: 'nutrition', component: () => import('../views/mobile/MNutritionView.vue'), meta: { title: '饮食营养', tab: true } },
+        { path: 'nutrition/metabolism', component: () => import('../views/MetabolismView.vue'), meta: { title: '代谢计算' } },
         { path: 'train', component: () => import('../views/mobile/MTrainView.vue'), meta: { title: '训练', tab: true } },
         { path: 'profile', component: () => import('../views/mobile/MProfileView.vue'), meta: { title: '我的', tab: true } },
         // 管理员：复用 PC 端页面（表格类组件在窄屏下可横向滚动）

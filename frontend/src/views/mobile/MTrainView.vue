@@ -14,8 +14,8 @@
       </div>
     </div>
 
-    <el-card v-if="activePlan" shadow="never" class="m-card">
-      <div v-if="activePlan?.weekStart" class="plan-week m-week-row">
+    <el-card shadow="never" class="m-card">
+      <div class="plan-week m-week-row">
         <el-date-picker v-model="pickedDate" type="date" value-format="YYYY-MM-DD" :clearable="false"
                         :editable="false" placeholder="选择日期" size="small" style="width: 150px"
                         @change="onDatePicked" />
@@ -42,15 +42,18 @@
               </div>
             </div>
           </div>
-          <el-empty v-else :image-size="50" description="这天休息日" />
+          <el-empty v-else :image-size="50"
+                    :description="activePlan ? '这天休息日' : '这天还没有训练计划'">
+            <el-button v-if="activePlan" size="small" type="primary" round plain @click="openDayPicker">
+              为这天添加动作
+            </el-button>
+            <template v-else>
+              <el-button size="small" type="primary" round @click="openNewPlanPicker">为这天创建计划</el-button>
+              <el-button size="small" round plain @click="$router.push('/m/chat')">让 AI 帮你生成</el-button>
+            </template>
+          </el-empty>
         </el-tab-pane>
       </el-tabs>
-    </el-card>
-    <el-card v-else shadow="never" class="m-card">
-      <el-empty description="还没有训练计划">
-        <el-button type="primary" round @click="openNewPlanPicker">创建计划</el-button>
-        <el-button type="primary" round plain @click="$router.push('/m/chat')">让 AI 帮你生成</el-button>
-      </el-empty>
     </el-card>
 
     <!-- 动作选择器：新建计划 / 按天编辑 双模式（与 PC 端一致，头部按钮直接打开） -->

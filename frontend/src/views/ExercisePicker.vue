@@ -292,7 +292,7 @@ function confirmConfig() {
     sets: configForm.value.sets,
     reps: configForm.value.reps,
     weightKg: configForm.value.weightKg == null ? null : configForm.value.weightKg,
-    dayOfWeek: props.mode === 'new-plan' ? undefined : configForm.value.dayOfWeek,
+    dayOfWeek: props.mode === 'new-plan' ? (props.dayOfWeek ?? 1) : configForm.value.dayOfWeek,
     isNew: true,
   }]
   configVisible.value = false
@@ -308,7 +308,7 @@ function addCustom() {
   const group = currentGroup.value === '全部' ? '核心' : currentGroup.value
   basket.value = [...basket.value, {
     name, muscleGroup: group, sets: 4, reps: 10, weightKg: null,
-    dayOfWeek: props.mode === 'new-plan' ? undefined : (props.dayOfWeek ?? 1),
+    dayOfWeek: props.dayOfWeek ?? 1,
     isNew: true,
   }]
   customName.value = ''

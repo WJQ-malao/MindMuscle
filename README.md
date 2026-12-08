@@ -15,7 +15,7 @@
 浏览器 (Vue3 + ECharts)
    │  HTTP / SSE
 SpringBoot 应用 (单进程)
-   ├── 业务模块：用户 / 体测 / 训练计划 / 打卡
+   ├── 业务模块：用户 / 体测 / 训练计划 / 打卡 / 饮食营养
    ├── RAG 模块：Tika 解析 → 切片 → bge-m3 向量化 → 向量库（Qdrant 默认 / Milvus 可选）
    ├── Agent 模块：ChatClient + RetrievalAugmentationAdvisor + @Tool 工具组
    └── 可视化接口：统计聚合 → ECharts
@@ -24,8 +24,8 @@ SpringBoot 应用 (单进程)
 AI 能力挂在一个 ChatClient 上：
 
 - **RAG**：`RetrievalAugmentationAdvisor` 每次提问先检索 Milvus 知识库（top 5），检索结果注入提示词
-- **AI Agent**：`FitnessTools` 中 6 个 `@Tool` 工具（查体测/算BMI/生成计划/查计划/打卡/查打卡），由大模型通过 ReAct 循环自主决策调用；userId 从 JWT 上下文获取，模型无法伪造，防越权
-- **护栏**：BMI 计算、计划编排全部由 Java 确定性逻辑完成，模型只负责对话与工具选择
+- **AI Agent**：`FitnessTools` 中的 `@Tool` 工具组（档案、BMI、计划、打卡、食物搜索、饮食记录、营养查询），由大模型通过 ReAct 循环自主决策调用；userId 从 JWT 上下文获取，模型无法伪造，防越权
+- **护栏**：BMI 计算、训练计划、热量预算和营养摄入全部由 Java 确定性逻辑完成，模型只负责对话与工具选择
 
 ## 启动步骤
 
@@ -36,7 +36,7 @@ AI 能力挂在一个 ChatClient 上：
 
 ### 2. 初始化数据库
 
-本机已有 MySQL（推荐）：在 Navicat 中执行 `发版/2026-11-17/20261117000001_init_fitness_db.sql`（RBAC 升级后还需执行 `20261117180001_rbac_upgrade.sql`），
+本机已有 MySQL（推荐）：在 Navicat 中执行 `发版/2026-11-17/20261117000001_init_fitness_db.sql`，再按目录和时间戳顺序执行后续所有迁移脚本（包含 RBAC、头像和饮食营养模块），
 并在 `application-local.yml` 中把数据库密码改为本机 root 密码。
 
 ### 3. 启动基础设施（Qdrant 向量库，单容器）
@@ -88,7 +88,8 @@ npm run dev
 2. 在「AI 教练」页说"帮我制定一个每周四练的增肌计划" → 观察工具调用，计划自动生成
 3. 在「训练计划」页查看 AI 生成的计划并打卡
 4. 在「数据看板」页查看趋势图、热力图、肌群分布
-5. 在「知识库管理」页上传健身 PDF，回到 AI 教练提问专业知识 → 观察 RAG 检索增强回答
+5. 在「饮食营养」页完善身体资料、计算每日目标，搜索食物并记录三餐，查看热量和三大营养素进度
+6. 在「知识库管理」页上传健身 PDF，回到 AI 教练提问专业知识 → 观察 RAG 检索增强回答
 
 ## 目录结构
 
@@ -98,7 +99,7 @@ bs/
 │   └── src/main/java/com/fitness/ai/
 │       ├── config/           # ChatClient / Embedding / JWT / CORS / 向量库降级 配置
 │       ├── controller/       # REST 接口（含 SSE 流式对话）
-│       ├── service/          # 业务 + RAG 知识库服务
+│       ├── service/          # 业务 + RAG 知识库 + 饮食营养服务
 │       ├── security/         # RBAC: @RequireRole注解 + AOP鉴权切面
 │       ├── tools/            # AI Agent 工具组（@Tool）
 │       ├── entity/mapper/    # MyBatis-Plus
