@@ -9,6 +9,7 @@
           <el-menu-item index="/dashboard"><el-icon><DataLine /></el-icon>平台概览</el-menu-item>
           <el-menu-item index="/admin/users"><el-icon><User /></el-icon>用户管理</el-menu-item>
           <el-menu-item index="/admin/exercises"><el-icon><Aim /></el-icon>动作库管理</el-menu-item>
+          <el-menu-item index="/admin/notices"><el-icon><Bell /></el-icon>消息管理</el-menu-item>
           <el-menu-item index="/knowledge"><el-icon><FolderOpened /></el-icon>知识库管理</el-menu-item>
         </template>
         <!-- ===== 普通用户：个人健身菜单 ===== -->
@@ -17,6 +18,7 @@
           <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon>AI 教练</el-menu-item>
           <el-menu-item index="/workout"><el-icon><Calendar /></el-icon>训练计划</el-menu-item>
           <el-menu-item index="/nutrition"><el-icon><Food /></el-icon>饮食营养</el-menu-item>
+          <el-menu-item index="/notices"><el-icon><Bell /></el-icon>消息中心</el-menu-item>
           <el-menu-item index="/metrics"><el-icon><Odometer /></el-icon>我的</el-menu-item>
         </template>
       </el-menu>
@@ -24,21 +26,28 @@
     <el-container>
       <el-header class="header">
         <span class="title">{{ pageTitle }}</span>
-        <el-dropdown @command="onCommand">
-          <span class="user">
-            <img v-if="avatar" :src="avatar" class="avatar-img" alt="头像" />
-            <span v-else class="avatar-fallback">{{ nickname.charAt(0).toUpperCase() }}</span>
-            {{ nickname }}
-            <el-icon><ArrowDown /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="avatar">📷 更换头像</el-dropdown-item>
-              <el-dropdown-item command="logout">退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <AvatarUpload ref="avatarUploadRef" @updated="onAvatarUpdated" />
+        <div class="header-right">
+          <el-badge :value="unreadCount" :hidden="!unreadCount" :max="99">
+            <el-button text circle class="bell-btn" title="消息中心" @click="router.push('/notices')">
+              <el-icon><Bell /></el-icon>
+            </el-button>
+          </el-badge>
+          <el-dropdown @command="onCommand">
+            <span class="user">
+              <img v-if="avatar" :src="avatar" class="avatar-img" alt="头像" />
+              <span v-else class="avatar-fallback">{{ nickname.charAt(0).toUpperCase() }}</span>
+              {{ nickname }}
+              <el-icon><ArrowDown /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="avatar">📷 更换头像</el-dropdown-item>
+                <el-dropdown-item command="logout">退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <AvatarUpload ref="avatarUploadRef" @updated="onAvatarUpdated" />
+        </div>
       </el-header>
       <el-main class="main">
         <router-view v-slot="{ Component }">
@@ -52,15 +61,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElNotification } from 'element-plus'
 import AvatarUpload from '../views/AvatarUpload.vue'
+import { noticeApi } from '../api'
 
 const route = useRoute()
 const router = useRouter()
 const nickname = ref(localStorage.getItem('nickname') || '用户')
 const role = ref(localStorage.getItem('role') || 'USER')
 const avatar = ref(localStorage.getItem('avatar') || '')
+const unreadCount = ref(0)
+const lastUnread = ref<number | null>(null)
 const avatarUploadRef = ref<InstanceType<typeof AvatarUpload>>()
 const activeMenu = computed(() => (route.path.startsWith('/nutrition') ? '/nutrition' : route.path))
 const pageTitle = computed(() => {
@@ -83,6 +96,39 @@ function onCommand(cmd: string) {
 function onAvatarUpdated(url: string) {
   avatar.value = url
 }
+
+let unreadTimer: number | undefined
+
+async function loadUnread() {
+  try {
+    const res: any = await noticeApi.unreadCount()
+    const next = Number(res.data) || 0
+    if (lastUnread.value !== null && next > lastUnread.value) {
+      const inbox: any = await noticeApi.inbox(true)
+      const latest = inbox.data?.[0]
+      ElNotification({
+        title: latest?.title || '新的站内消息',
+        message: latest?.content?.slice(0, 90) || '你有一条新的站内消息',
+        type: 'warning',
+        duration: 6000,
+        onClick: () => router.push('/notices'),
+      })
+    }
+    lastUnread.value = next
+    unreadCount.value = next
+  } catch {
+    // 消息数量失败不阻塞主页面
+  }
+}
+
+onMounted(() => {
+  loadUnread()
+  unreadTimer = window.setInterval(loadUnread, 3000)
+})
+onBeforeUnmount(() => {
+  if (unreadTimer) window.clearInterval(unreadTimer)
+})
+watch(() => route.fullPath, loadUnread)
 </script>
 
 <style scoped>
@@ -116,6 +162,9 @@ function onAvatarUpdated(url: string) {
   box-shadow: 0 1px 4px rgba(16, 24, 40, 0.04);
 }
 .title { font-size: 17px; font-weight: 700; color: #1f2329; }
+.header-right { display: flex; align-items: center; gap: 16px; }
+.bell-btn { color: #606266; font-size: 19px; }
+.bell-btn:hover { color: #409eff; }
 .user { cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .avatar-img {
   width: 30px; height: 30px; border-radius: 50%; object-fit: cover;

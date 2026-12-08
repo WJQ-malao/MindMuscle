@@ -210,6 +210,7 @@ onMounted(loadProfileAndGoal)
 <style scoped>
 .metabolism-page { max-width: 960px; margin: 0 auto; }
 .back-row { margin-bottom: 8px; }
+.back-row :deep(.el-button) { padding-left: 0; }
 .metabolism-card { margin-bottom: 20px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .metabolism-form { max-width: 680px; }

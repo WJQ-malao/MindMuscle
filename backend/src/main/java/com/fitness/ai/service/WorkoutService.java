@@ -5,9 +5,11 @@ import com.fitness.ai.dto.PlanCreateRequest;
 import com.fitness.ai.entity.Checkin;
 import com.fitness.ai.entity.WorkoutItem;
 import com.fitness.ai.entity.WorkoutPlan;
+import com.fitness.ai.event.CheckinCompletedEvent;
 import com.fitness.ai.mapper.CheckinMapper;
 import com.fitness.ai.mapper.WorkoutItemMapper;
 import com.fitness.ai.mapper.WorkoutPlanMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,11 +26,14 @@ public class WorkoutService {
     private final WorkoutPlanMapper planMapper;
     private final WorkoutItemMapper itemMapper;
     private final CheckinMapper checkinMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public WorkoutService(WorkoutPlanMapper planMapper, WorkoutItemMapper itemMapper, CheckinMapper checkinMapper) {
+    public WorkoutService(WorkoutPlanMapper planMapper, WorkoutItemMapper itemMapper,
+                          CheckinMapper checkinMapper, ApplicationEventPublisher eventPublisher) {
         this.planMapper = planMapper;
         this.itemMapper = itemMapper;
         this.checkinMapper = checkinMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<WorkoutPlan> listPlans(Long userId) {
@@ -191,6 +196,7 @@ public class WorkoutService {
             existing.setRepsDone(repsDone);
             existing.setWeightUsed(weightUsed == null ? 0 : weightUsed);
             checkinMapper.updateById(existing);
+            eventPublisher.publishEvent(new CheckinCompletedEvent(userId, LocalDate.now()));
             return existing;
         }
         Checkin checkin = new Checkin();
@@ -202,6 +208,7 @@ public class WorkoutService {
         checkin.setWeightUsed(weightUsed == null ? 0 : weightUsed);
         checkin.setCheckinDate(LocalDate.now());
         checkinMapper.insert(checkin);
+        eventPublisher.publishEvent(new CheckinCompletedEvent(userId, LocalDate.now()));
         return checkin;
     }
 

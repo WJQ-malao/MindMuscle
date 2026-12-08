@@ -2,14 +2,17 @@ package com.fitness.ai.controller;
 
 import com.fitness.ai.common.Result;
 import com.fitness.ai.dto.CheckinRequest;
+import com.fitness.ai.dto.FatigueResult;
 import com.fitness.ai.dto.ItemUpsertRequest;
 import com.fitness.ai.dto.PlanCreateRequest;
 import com.fitness.ai.entity.Checkin;
 import com.fitness.ai.entity.WorkoutItem;
 import com.fitness.ai.entity.WorkoutPlan;
+import com.fitness.ai.service.FatigueNoticeService;
 import com.fitness.ai.service.WorkoutService;
 import com.fitness.ai.util.UserContext;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,9 +32,11 @@ import java.util.Map;
 public class WorkoutController {
 
     private final WorkoutService workoutService;
+    private final FatigueNoticeService fatigueNoticeService;
 
-    public WorkoutController(WorkoutService workoutService) {
+    public WorkoutController(WorkoutService workoutService, FatigueNoticeService fatigueNoticeService) {
         this.workoutService = workoutService;
+        this.fatigueNoticeService = fatigueNoticeService;
     }
 
     @GetMapping("/plans")
@@ -78,6 +83,14 @@ public class WorkoutController {
         return Result.ok(workoutService.checkin(
                 UserContext.getUserId(), request.itemId(), request.setNo(),
                 request.repsDone(), request.weightUsed()));
+    }
+
+    @PostMapping("/plans/fatigue/evaluate")
+    public Result<FatigueResult> evaluateFatigue(
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        LocalDate day = date == null ? LocalDate.now() : date;
+        return Result.ok(fatigueNoticeService.evaluateAndNotify(UserContext.getUserId(), day));
     }
 
     @GetMapping("/checkins/recent")

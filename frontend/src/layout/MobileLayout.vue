@@ -6,7 +6,12 @@
     <nav class="tab-bar">
       <router-link v-for="t in tabs" :key="t.path" :to="t.path" class="tab"
                    :class="{ active: t.match ? $route.path.startsWith(t.path) : $route.path === t.path }">
-        <span class="icon">{{ t.icon }}</span>
+        <span class="icon">
+          {{ t.icon }}
+          <span v-if="t.path === '/m/profile' && unreadCount" class="tab-badge">
+            {{ unreadCount > 99 ? '99+' : unreadCount }}
+          </span>
+        </span>
         <span class="label">{{ t.label }}</span>
       </router-link>
     </nav>
@@ -14,9 +19,46 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElNotification } from 'element-plus'
+import { noticeApi } from '../api'
 
 const role = localStorage.getItem('role') || 'USER'
+const router = useRouter()
+const unreadCount = ref(0)
+const lastUnread = ref<number | null>(null)
+let unreadTimer: number | undefined
+
+async function loadUnread() {
+  try {
+    const res: any = await noticeApi.unreadCount()
+    const next = Number(res.data) || 0
+    if (lastUnread.value !== null && next > lastUnread.value) {
+      const inbox: any = await noticeApi.inbox(true)
+      const latest = inbox.data?.[0]
+      ElNotification({
+        title: latest?.title || '新的站内消息',
+        message: latest?.content?.slice(0, 90) || '你有一条新的站内消息',
+        type: 'warning',
+        duration: 6000,
+        onClick: () => router.push('/m/notices'),
+      })
+    }
+    lastUnread.value = next
+    unreadCount.value = next
+  } catch {
+    // 消息数量失败不阻塞页面
+  }
+}
+
+onMounted(() => {
+  loadUnread()
+  unreadTimer = window.setInterval(loadUnread, 3000)
+})
+onBeforeUnmount(() => {
+  if (unreadTimer) window.clearInterval(unreadTimer)
+})
 
 interface TabItem { path: string; icon: string; label: string; match?: boolean }
 
@@ -79,6 +121,11 @@ const tabs = computed(() => (role === 'ADMIN' ? adminTabs : userTabs))
   color: #999;
   font-size: 12px;
 }
-.tab .icon { font-size: 22px; }
+.tab .icon { font-size: 22px; position: relative; }
+.tab-badge {
+  position: absolute; top: -6px; right: -14px; min-width: 16px; height: 16px;
+  padding: 0 4px; border-radius: 8px; background: #f56c6c; color: #fff;
+  font-size: 10px; line-height: 16px; text-align: center;
+}
 .tab.active { color: #409eff; }
 </style>

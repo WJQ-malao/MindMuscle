@@ -16,6 +16,7 @@ public class FoodItem {
     private Long id;
     private String name;
     private String category;
+    private String icon;
     @TableField("calories_per_100g")
     private Double caloriesPer100g;
     @TableField("protein_per_100g")

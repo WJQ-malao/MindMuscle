@@ -46,7 +46,12 @@
     <el-card shadow="hover" class="macro-card">
       <div class="macro-head">
         <div>
-          <span>营养素进度</span>
+          <div class="macro-title-row">
+            <span>营养素进度</span>
+            <el-button text type="primary" size="small" @click="ratioVisible = true">
+              调节比例
+            </el-button>
+          </div>
           <div class="macro-tip">蛋白质 {{ daily.totals.protein }} / {{ daily.goal?.proteinTarget ?? '-' }}g
             · 碳水 {{ daily.totals.carbs }} / {{ daily.goal?.carbsTarget ?? '-' }}g
             · 脂肪 {{ daily.totals.fat }} / {{ daily.goal?.fatTarget ?? '-' }}g</div>
@@ -68,48 +73,13 @@
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
-              <span>🍽️ 记录饮食</span>
-              <span class="muted">{{ selectedDate }}</span>
+              <span>🍽️ 今日饮食</span>
+              <div class="header-actions">
+                <span class="muted">{{ selectedDate }}</span>
+                <el-button type="primary" @click="goRecord">＋ 记录饮食</el-button>
+              </div>
             </div>
-          </template>
-          <el-form label-width="76px" class="record-form">
-            <el-row :gutter="12">
-              <el-col :xs="24" :sm="12">
-                <el-form-item label="餐次">
-                  <el-radio-group v-model="recordForm.mealType">
-                    <el-radio-button v-for="m in mealOptions" :key="m.value" :value="m.value">
-                      {{ m.label }}
-                    </el-radio-button>
-                  </el-radio-group>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :sm="12">
-                <el-form-item label="食物">
-                  <el-select v-model="recordForm.foodId" filterable placeholder="搜索食物" style="width: 100%">
-                    <el-option v-for="f in foods" :key="f.id" :value="f.id"
-                               :label="`${f.name} · ${f.caloriesPer100g}kcal/100g`" />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :sm="12">
-                <el-form-item label="重量">
-                  <el-input-number v-model="recordForm.amountGrams" :min="1" :max="5000"
-                                   :precision="0" style="width: 100%" />
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :sm="12">
-                <el-form-item label="预计摄入">
-                  <span class="preview">{{ previewCalories }} kcal</span>
-                  <el-button type="primary" :loading="adding" style="float: right" @click="addRecord">
-                    添加记录
-                  </el-button>
-                </el-form-item>
-              </el-col>
-            </el-row>
-          </el-form>
-
-          <el-divider />
-          <div v-if="groupedRecords.length" class="meal-groups">
+          </template>          <div v-if="groupedRecords.length" class="meal-groups">
             <div v-for="group in groupedRecords" :key="group.type" class="meal-group">
               <div class="meal-title">
                 <span>{{ group.icon }} {{ group.label }}</span>
@@ -127,27 +97,31 @@
               </div>
             </div>
           </div>
-          <el-empty v-else :image-size="60" description="这一天还没有饮食记录" />
+          <el-empty v-else :image-size="60" description="这一天还没有饮食记录">
+            <el-button type="primary" @click="goRecord">记录今天的第一餐</el-button>
+          </el-empty>
         </el-card>
       </el-col>
     </el-row>
+
+    <MacroRatioDialog v-model="ratioVisible" :goal="daily.goal" @saved="loadDaily" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import MacroRatioDialog from './MacroRatioDialog.vue'
 import {
   dietApi,
-  foodApi,
   nutritionApi,
   type DailyNutrition,
   type DietRecord,
-  type FoodItem,
 } from '../api'
 
 const router = useRouter()
+const route = useRoute()
 const mealOptions = [
   { value: 'BREAKFAST', label: '早餐', icon: '🌅' },
   { value: 'LUNCH', label: '午餐', icon: '☀️' },
@@ -162,8 +136,8 @@ function localDate(): string {
   return `${d.getFullYear()}-${m}-${day}`
 }
 
-const selectedDate = ref(localDate())
-const foods = ref<FoodItem[]>([])
+const selectedDate = ref(typeof route.query.date === 'string' ? route.query.date : localDate())
+const ratioVisible = ref(false)
 const daily = ref<DailyNutrition>({
   date: selectedDate.value,
   records: [],
@@ -171,17 +145,7 @@ const daily = ref<DailyNutrition>({
   goal: null,
   remaining: null,
 })
-const adding = ref(false)
-const recordForm = reactive<{ mealType: string; foodId?: number; amountGrams: number }>({
-  mealType: 'BREAKFAST',
-  amountGrams: 100,
-})
 
-const selectedFood = computed(() => foods.value.find((f) => f.id === recordForm.foodId))
-const previewCalories = computed(() => {
-  if (!selectedFood.value) return 0
-  return Math.round(selectedFood.value.caloriesPer100g * recordForm.amountGrams) / 100
-})
 const remainingCalories = computed(() => daily.value.remaining?.calories ?? 0)
 const macros = computed(() => {
   const t = daily.value.totals
@@ -227,39 +191,13 @@ function disableFuture(date: Date): boolean {
   return date.getTime() > Date.now()
 }
 
-async function loadFoods() {
-  const res: any = await foodApi.list()
-  foods.value = res.data ?? []
+function goRecord() {
+  router.push({ path: '/nutrition/record', query: { date: selectedDate.value } })
 }
 
 async function loadDaily() {
   const res: any = await nutritionApi.daily(selectedDate.value)
   daily.value = res.data
-}
-
-async function addRecord() {
-  if (!recordForm.foodId) {
-    ElMessage.warning('请选择食物')
-    return
-  }
-  if (!recordForm.amountGrams || recordForm.amountGrams < 1) {
-    ElMessage.warning('请输入有效重量')
-    return
-  }
-  adding.value = true
-  try {
-    await dietApi.add({
-      recordDate: selectedDate.value,
-      mealType: recordForm.mealType,
-      foodId: recordForm.foodId,
-      amountGrams: recordForm.amountGrams,
-    })
-    ElMessage.success('已记录')
-    recordForm.amountGrams = 100
-    await loadDaily()
-  } finally {
-    adding.value = false
-  }
 }
 
 async function removeRecord(record: DietRecord) {
@@ -269,9 +207,7 @@ async function removeRecord(record: DietRecord) {
   await loadDaily()
 }
 
-onMounted(async () => {
-  await Promise.all([loadFoods(), loadDaily()])
-})
+onMounted(loadDaily)
 </script>
 
 <style scoped>
@@ -283,6 +219,8 @@ onMounted(async () => {
 .stat-value.over { color: #e56b6f; }
 .macro-card { margin-bottom: 16px; }
 .macro-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-weight: 600; }
+.macro-title-row { display: flex; align-items: center; gap: 4px; }
+.macro-title-row :deep(.el-button) { padding: 2px 6px; }
 .macro-tip { color: #8a8f99; font-weight: 400; font-size: 12px; margin-top: 4px; }
 .macro-bars {
   display: grid; grid-template-columns: 1fr;
@@ -322,9 +260,8 @@ onMounted(async () => {
   .metabolism-btn { position: static; margin-top: 12px; }
 }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
+.header-actions { display: flex; align-items: center; gap: 14px; }
 .muted { color: #8a8f99; font-size: 12px; }
-.record-form { margin-bottom: 0; }
-.preview { font-weight: 700; color: #409eff; line-height: 32px; }
 .meal-group { margin-bottom: 14px; }
 .meal-title {
   display: flex; justify-content: space-between; align-items: center;

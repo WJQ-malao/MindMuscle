@@ -107,7 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi, metricApi } from '../api'
@@ -129,6 +129,17 @@ const form = reactive({
 /** 欢迎过渡页状态 */
 const splash = reactive({ show: false, leaving: false, nickname: '' })
 const splashText = computed(() => (isRegister.value ? '注册成功' : '登录成功'))
+
+watch(() => splash.show, (show) => {
+  const color = show ? '#060a1c' : ''
+  document.documentElement.style.backgroundColor = color
+  document.body.style.backgroundColor = color
+})
+
+onBeforeUnmount(() => {
+  document.documentElement.style.backgroundColor = ''
+  document.body.style.backgroundColor = ''
+})
 
 const submitText = computed(() => {
   if (!isRegister.value) return '登 录'
@@ -240,6 +251,7 @@ function isMobile() {
 /* ===== 页面基底：浅色高级感 + 漂浮几何 ===== */
 .login-page {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   position: relative;
   overflow: hidden;
@@ -360,11 +372,13 @@ function isMobile() {
 /* ===== 欢迎过渡页（科技风） ===== */
 .splash {
   position: fixed; inset: 0; z-index: 3000;
+  min-height: 100vh; min-height: 100dvh;
   display: flex; align-items: center; justify-content: center;
   background:
     radial-gradient(ellipse 80% 60% at 20% 10%, rgba(79, 124, 255, 0.18), transparent 60%),
     radial-gradient(ellipse 70% 55% at 85% 85%, rgba(148, 86, 232, 0.16), transparent 60%),
     #060a1c;
+  background-color: #060a1c;
   transition: opacity 0.4s ease;
   overflow: hidden;
 }

@@ -14,6 +14,12 @@
           <span class="plan-week">{{ isCurrentWeek ? '本周 ' : '' }}{{ currentWeekRange }}</span>
         </div>
         <div class="toolbar-right">
+          <el-tooltip :content="fatigueTooltip" placement="bottom">
+            <div class="fatigue-pill" :class="fatigue.level.toLowerCase()">
+              <span>疲劳值</span>
+              <b>{{ fatigue.fatigueScore }}</b>
+            </div>
+          </el-tooltip>
           <el-button v-if="currentPlan" plain @click="openArchiveDialog">存为模板</el-button>
           <!-- 按天维度: 当天有内容→编辑; 当天为空→添加动作(往现有计划补这一天); 无计划→创建计划容器 -->
           <el-button v-if="!currentPlan" type="primary" @click="openNewPlanPicker">创建计划</el-button>
@@ -22,7 +28,7 @@
         </div>
       </div>
 
-      <el-tabs v-model="day" @tab-change="loadChecked">
+      <el-tabs v-model="day" @tab-change="onTabChange">
         <el-tab-pane v-for="(d, idx) in days" :key="d.value" :name="String(d.value)">
           <template #label>
             <span class="tab-label" :class="{ today: isTabToday(idx) }">
@@ -134,7 +140,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { workoutApi, archiveApi, type WorkoutItem, type WorkoutPlan } from '../api'
+import { workoutApi, archiveApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../api'
 import ExercisePicker, { type ApplyDiff, type BasketItem } from './ExercisePicker.vue'
 
 const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
@@ -200,6 +206,14 @@ const checkinVisible = ref(false)
 const checkinSaving = ref(false)
 const currentItem = ref<WorkoutItem>()
 const checkinForm = reactive({ setNo: 1, repsDone: 10, weightUsed: 0 })
+const fatigue = ref<FatigueResult>({
+  fatigueScore: 0, level: 'LOW', plannedVolume: 0, baselineVolume: 0,
+  ratio: 0, baselineSource: '暂无训练安排', alertCreated: false,
+})
+const fatigueTooltip = computed(() => {
+  if (!currentPlan.value) return '当前没有训练计划'
+  return `系统估算：计划容量 ${fatigue.value.plannedVolume}，${fatigue.value.baselineSource} ${fatigue.value.baselineVolume}`
+})
 
 const currentPlan = computed(() => plans.value.find((p) => p.id === currentPlanId.value))
 const itemsByDay = (d: number) => items.value.filter((i) => i.dayOfWeek === d)
@@ -216,6 +230,7 @@ async function load() {
     currentPlanId.value = active?.id
     if (active) await loadItems()
     else items.value = []
+    await loadFatigue()
   } finally {
     loading.value = false
   }
@@ -229,6 +244,15 @@ async function loadItems() {
   const res: any = await workoutApi.items(currentPlanId.value)
   items.value = res.data
   await loadChecked()
+}
+
+async function loadFatigue() {
+  try {
+    const res: any = await workoutApi.evaluateFatigue(fmtISO(currentTabDate.value))
+    fatigue.value = res.data
+  } catch {
+    // 疲劳指数失败不影响训练计划
+  }
 }
 
 /** 查看日期已打卡的"动作ID→已打组号列表"（按组打卡状态） */
@@ -253,6 +277,12 @@ function onDatePicked(val: string) {
   const d = new Date(`${val}T00:00:00`)
   day.value = String(d.getDay() || 7)
   loadChecked()
+  loadFatigue()
+}
+
+function onTabChange() {
+  loadChecked()
+  loadFatigue()
 }
 
 /** 组格子点击：已完成→确认撤销；未完成→打卡弹窗 */
@@ -321,6 +351,7 @@ async function onPickerApply(diff: ApplyDiff) {
   ElMessage.success(parts.length ? `已保存：${parts.join('，')}` : '没有需要保存的修改')
   pickerVisible.value = false
   loadItems()
+  loadFatigue()
 }
 
 async function savePlan() {
@@ -392,6 +423,7 @@ async function doCheckin() {
     ElMessage.success(`第 ${checkinForm.setNo} 组打卡成功`)
     checkinVisible.value = false
     await loadChecked()
+    await loadFatigue()
   } finally {
     checkinSaving.value = false
   }
@@ -443,4 +475,13 @@ onMounted(load)
 .set-chip.readonly.done { background: #67c23a; border-color: #67c23a; color: #fff; }
 .set-chip.readonly.done:hover { background: #67c23a; border-color: #67c23a; color: #fff; }
 .set-progress { color: #c0c4cc; font-size: 12px; margin-left: 4px; }
+.fatigue-pill {
+  display: flex; align-items: baseline; gap: 6px; padding: 5px 11px; border-radius: 999px;
+  background: #f1f3f7; color: #8a8f99; font-size: 12px; white-space: nowrap; cursor: default;
+}
+.fatigue-pill b { font-size: 17px; color: #606266; }
+.fatigue-pill.medium { background: #fff6e8; color: #b77a20; }
+.fatigue-pill.medium b { color: #e6a23c; }
+.fatigue-pill.high { background: #fef0f0; color: #b34a4f; }
+.fatigue-pill.high b { color: #f56c6c; }
 </style>

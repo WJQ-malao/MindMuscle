@@ -3,6 +3,9 @@
     <div class="m-header">
       <h3 class="m-title">🏋️ 训练计划</h3>
       <div class="m-actions">
+        <div class="fatigue-pill" :class="fatigue.level.toLowerCase()">
+          疲劳 <b>{{ fatigue.fatigueScore }}</b>
+        </div>
         <!-- 有计划：头部按钮直接打开动作选择器编辑当天（与 PC 端一致，无编辑模式） -->
         <el-button v-if="!activePlan" size="small" @click="openNewPlanPicker">创建计划</el-button>
         <template v-else>
@@ -117,7 +120,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { workoutApi, archiveApi, type WorkoutItem, type WorkoutPlan } from '../../api'
+import { workoutApi, archiveApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../../api'
 import ExercisePicker, { type ApplyDiff, type BasketItem } from '../ExercisePicker.vue'
 
 const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
@@ -154,9 +157,10 @@ const currentTabDate = computed(() => weekDates.value[Number(day.value) - 1])
 const isViewingToday = computed(() => fmtISO(currentTabDate.value) === todayISO)
 const isTabToday = (idx: number) => fmtISO(weekDates.value[idx]) === todayISO
 
-/** 切换训练日：刷新该日期的打卡状态 */
+/** 切换训练日：刷新该日期的打卡状态与疲劳值 */
 function onTabChange() {
   loadChecked()
+  loadFatigue()
 }
 
 /** 选择日期：展示该日期所在的一周，并停留在选中的那一天 */
@@ -165,6 +169,7 @@ function onDatePicked(val: string) {
   const d = new Date(`${val}T00:00:00`)
   day.value = String(d.getDay() || 7)
   loadChecked()
+  loadFatigue()
 }
 
 const activePlan = ref<WorkoutPlan>()
@@ -181,6 +186,10 @@ const checkinVisible = ref(false)
 const saving = ref(false)
 const currentItem = ref<WorkoutItem>()
 const form = reactive({ setNo: 1, repsDone: 10, weightUsed: 0 })
+const fatigue = ref<FatigueResult>({
+  fatigueScore: 0, level: 'LOW', plannedVolume: 0, baselineVolume: 0,
+  ratio: 0, baselineSource: '暂无训练安排', alertCreated: false,
+})
 
 const itemsByDay = (d: number) => items.value.filter((i) => i.dayOfWeek === d)
 
@@ -202,6 +211,16 @@ async function load() {
     items.value = it.data
   } else {
     items.value = []
+  }
+  await loadFatigue()
+}
+
+async function loadFatigue() {
+  try {
+    const res: any = await workoutApi.evaluateFatigue(fmtISO(currentTabDate.value))
+    fatigue.value = res.data
+  } catch {
+    // 疲劳指数失败不影响训练计划
   }
 }
 
@@ -245,6 +264,7 @@ async function onPickerApply(diff: ApplyDiff) {
   pickerVisible.value = false
   const it: any = await workoutApi.items(activePlan.value.id)
   items.value = it.data
+  await loadFatigue()
 }
 
 function onBasketFinish(selected: BasketItem[]) {
@@ -345,6 +365,7 @@ async function doCheckin() {
     ElMessage.success(`第 ${form.setNo} 组打卡成功`)
     checkinVisible.value = false
     await loadChecked()
+    await loadFatigue()
   } finally {
     saving.value = false
   }
@@ -370,7 +391,16 @@ onMounted(async () => {
 <style scoped>
 .m-header { display: flex; justify-content: space-between; align-items: center; margin: 4px 4px 14px; }
 .m-title { margin: 0; }
-.m-actions { display: flex; gap: 8px; }
+.m-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.fatigue-pill {
+  display: flex; align-items: baseline; gap: 3px; padding: 3px 8px; border-radius: 999px;
+  background: #f1f3f7; color: #8a8f99; font-size: 11px;
+}
+.fatigue-pill b { color: #606266; font-size: 15px; }
+.fatigue-pill.medium { background: #fff6e8; color: #b77a20; }
+.fatigue-pill.medium b { color: #e6a23c; }
+.fatigue-pill.high { background: #fef0f0; color: #b34a4f; }
+.fatigue-pill.high b { color: #f56c6c; }
 .m-card { border-radius: 12px; }
 .plan-week { color: #909399; font-size: 12px; margin-bottom: 8px; }
 .m-week-row { display: flex; align-items: center; gap: 8px; }

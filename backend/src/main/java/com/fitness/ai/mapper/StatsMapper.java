@@ -36,4 +36,12 @@ public interface StatsMapper {
     @Select("SELECT COUNT(DISTINCT checkin_date) AS recentDays FROM checkin " +
             "WHERE user_id = #{userId} AND checkin_date >= #{since}")
     Long recentCheckinDays(@Param("userId") Long userId, @Param("since") LocalDate since);
+
+    /** 近段时间每个训练日的实际训练容量，用于判断当天计划量是否异常 */
+    @Select("SELECT SUM(reps_done * COALESCE(NULLIF(weight_used, 0), 1)) FROM checkin " +
+            "WHERE user_id = #{userId} AND checkin_date >= #{since} AND checkin_date < #{today} " +
+            "GROUP BY checkin_date")
+    List<Double> dailyVolumes(@Param("userId") Long userId,
+                              @Param("since") LocalDate since,
+                              @Param("today") LocalDate today);
 }

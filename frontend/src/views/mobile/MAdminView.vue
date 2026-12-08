@@ -26,6 +26,14 @@
         </div>
         <span class="arrow">›</span>
       </div>
+      <div class="admin-card" @click="$router.push('/m/admin/notices')">
+        <span class="icon">📨</span>
+        <div class="info">
+          <div class="name">消息管理</div>
+          <div class="desc">发送站内消息，查看发送与已读日志</div>
+        </div>
+        <span class="arrow">›</span>
+      </div>
     </div>
   </div>
 </template>

@@ -10,6 +10,20 @@
       </div>
     </el-card>
 
+    <el-card shadow="never" class="notice-card" @click="router.push('/m/notices')">
+      <div class="notice-row">
+        <span class="notice-icon">📩</span>
+        <div class="notice-info">
+          <div class="notice-title">消息中心</div>
+          <div class="notice-sub">查看系统公告、训练与饮食提醒</div>
+        </div>
+        <el-tag v-if="unreadCount" type="danger" round size="small">
+          {{ unreadCount > 99 ? '99+' : unreadCount }}
+        </el-tag>
+        <span class="notice-arrow">›</span>
+      </div>
+    </el-card>
+
     <el-card shadow="never" class="m-card">
       <template #header>
         <div class="card-header">
@@ -61,7 +75,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { metricApi, type BodyMetric } from '../../api'
+import { metricApi, noticeApi, type BodyMetric } from '../../api'
 import PlanArchivePanel from '../PlanArchivePanel.vue'
 
 const router = useRouter()
@@ -69,6 +83,7 @@ const nickname = ref(localStorage.getItem('nickname') || '用户')
 // 老会话可能没存 username，退回用昵称展示
 const username = ref(localStorage.getItem('username') || nickname.value)
 const rows = ref<BodyMetric[]>([])
+const unreadCount = ref(0)
 const dialogVisible = ref(false)
 const saving = ref(false)
 const form = reactive<{ weightKg: number; bodyFat?: number; recordDate?: string }>({
@@ -79,6 +94,15 @@ const form = reactive<{ weightKg: number; bodyFat?: number; recordDate?: string 
 async function load() {
   const res: any = await metricApi.list(30)
   rows.value = res.data
+}
+
+async function loadUnread() {
+  try {
+    const res: any = await noticeApi.unreadCount()
+    unreadCount.value = Number(res.data) || 0
+  } catch {
+    // 消息数量失败不影响个人页
+  }
 }
 
 function openRecord() {
@@ -102,11 +126,21 @@ function logout() {
   router.push('/login')
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadUnread()
+})
 </script>
 
 <style scoped>
 .user-card { border-radius: 12px; margin-bottom: 12px; }
+.notice-card { border-radius: 12px; margin-bottom: 12px; cursor: pointer; }
+.notice-row { display: flex; align-items: center; gap: 12px; }
+.notice-icon { font-size: 24px; }
+.notice-info { flex: 1; min-width: 0; }
+.notice-title { font-weight: 600; }
+.notice-sub { color: #999; font-size: 12px; margin-top: 3px; }
+.notice-arrow { color: #c0c4cc; font-size: 23px; }
 .user-info { display: flex; align-items: center; gap: 14px; }
 .avatar {
   width: 52px; height: 52px; border-radius: 50%; background: #409eff; color: #fff;

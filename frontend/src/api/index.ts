@@ -41,6 +41,7 @@ export interface FoodItem {
   id: number
   name: string
   category: string
+  icon?: string
   caloriesPer100g: number
   proteinPer100g: number
   carbsPer100g: number
@@ -101,12 +102,48 @@ export interface CalorieBudget {
   note: string
 }
 
+export interface FatigueResult {
+  fatigueScore: number
+  level: 'LOW' | 'MEDIUM' | 'HIGH'
+  plannedVolume: number
+  baselineVolume: number
+  ratio: number
+  baselineSource: string
+  alertCreated: boolean
+}
+
 export interface UserProfile {
   weightKg?: number | null
   heightCm?: number | null
   gender?: string | null
   birthDate?: string | null
   activityLevel?: string | null
+}
+
+export interface NoticeItem {
+  noticeId: number
+  title: string
+  content: string
+  type: string
+  link?: string | null
+  senderName: string
+  createTime: string
+  isRead: boolean
+  readTime?: string | null
+}
+
+export interface AdminNotice {
+  id: number
+  title: string
+  content: string
+  type: string
+  link?: string | null
+  sendScope: string
+  recipientCount: number
+  readCount: number
+  senderId: number
+  senderName: string
+  createTime: string
 }
 
 export const authApi = {
@@ -132,6 +169,15 @@ export const adminApi = {
   /** AI 教练开关：管理员在知识库管理页控制，关闭后用户发消息只收到提示 */
   aiCoachStatus: () => request.get('/admin/config/ai-coach'),
   setAiCoach: (enabled: boolean) => request.put('/admin/config/ai-coach', { enabled }),
+  notices: (): Promise<any> => request.get('/admin/notices'),
+  sendNotice: (data: {
+    title: string
+    content: string
+    type: string
+    link?: string
+    sendScope: 'ALL' | 'SPECIFIC'
+    recipientIds?: number[]
+  }) => request.post('/admin/notices', data),
 }
 
 export const metricApi = {
@@ -209,6 +255,9 @@ export const workoutApi = {
   /** 撤销某动作某一组的打卡，可传 date 撤销历史记录 */
   undoSetCheckin: (itemId: number, setNo: number, date?: string) =>
     request.delete(`/checkins/today/${itemId}/${setNo}`, { params: date ? { date } : {} }),
+  /** 系统自动计算当天训练疲劳指数，并在高负荷时生成站内提醒 */
+  evaluateFatigue: (date?: string): Promise<any> =>
+    request.post('/plans/fatigue/evaluate', null, { params: date ? { date } : {} }),
 }
 
 /** 计划存档（模板）：保存/管理/复用训练计划 */
@@ -359,4 +408,12 @@ export const nutritionApi = {
   }) => request.put('/nutrition/goal', data),
   budget: (goalType?: string): Promise<any> =>
     request.get('/nutrition/budget', { params: goalType ? { goalType } : {} }),
+}
+
+export const noticeApi = {
+  inbox: (onlyUnread = false): Promise<any> =>
+    request.get('/notices', { params: { onlyUnread } }),
+  unreadCount: (): Promise<any> => request.get('/notices/unread-count'),
+  markRead: (noticeId: number) => request.put(`/notices/${noticeId}/read`),
+  markAllRead: () => request.put('/notices/read-all'),
 }

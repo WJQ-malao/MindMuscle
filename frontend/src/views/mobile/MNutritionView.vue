@@ -28,12 +28,16 @@
         <div class="macro-target">目标 {{ m.target }}g</div>
       </div>
     </div>
+    <div class="ratio-entry">
+      <span>想调整蛋白质、碳水、脂肪比例？</span>
+      <el-button text type="primary" size="small" @click="ratioVisible = true">调节比例</el-button>
+    </div>
 
     <el-card shadow="never" class="m-card">
       <template #header>
         <div class="card-header">
           <span>🍽️ 今日饮食</span>
-          <el-button type="primary" size="small" round @click="openAdd">＋ 记录</el-button>
+          <el-button type="primary" size="small" round @click="goRecord">＋ 记录</el-button>
         </div>
       </template>
       <div v-if="groupedRecords.length" class="meal-list">
@@ -51,7 +55,9 @@
           </div>
         </div>
       </div>
-      <el-empty v-else :image-size="48" description="还没有记录饮食" />
+      <el-empty v-else :image-size="48" description="还没有记录饮食">
+        <el-button type="primary" size="small" round @click="goRecord">记录今天的第一餐</el-button>
+      </el-empty>
     </el-card>
 
     <el-card shadow="never" class="m-card target-card" @click="router.push('/m/nutrition/metabolism')">
@@ -64,49 +70,24 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="addVisible" title="记录饮食" width="92%" style="max-width: 430px">
-      <el-form label-width="70px">
-        <el-form-item label="餐次">
-          <el-radio-group v-model="recordForm.mealType">
-            <el-radio-button v-for="m in mealOptions" :key="m.value" :value="m.value">{{ m.label }}</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="食物">
-          <el-select v-model="recordForm.foodId" filterable placeholder="搜索食物" style="width: 100%">
-            <el-option v-for="f in foods" :key="f.id" :value="f.id"
-                       :label="`${f.name} · ${f.caloriesPer100g}kcal/100g`" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="重量(g)">
-          <el-input-number v-model="recordForm.amountGrams" :min="1" :max="5000" :precision="0"
-                           size="large" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="预计">
-          <span class="preview">{{ previewCalories }} kcal</span>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button size="large" @click="addVisible = false">取消</el-button>
-        <el-button size="large" type="primary" :loading="adding" @click="addRecord">添加</el-button>
-      </template>
-    </el-dialog>
+    <MacroRatioDialog v-model="ratioVisible" :goal="daily.goal" @saved="loadDaily" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { ElMessageBox } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
+import MacroRatioDialog from '../MacroRatioDialog.vue'
 import {
   dietApi,
-  foodApi,
   nutritionApi,
   type DailyNutrition,
   type DietRecord,
-  type FoodItem,
 } from '../../api'
 
 const router = useRouter()
+const route = useRoute()
 const mealOptions = [
   { value: 'BREAKFAST', label: '早餐', icon: '🌅' },
   { value: 'LUNCH', label: '午餐', icon: '☀️' },
@@ -121,8 +102,8 @@ function localDate(): string {
   return `${d.getFullYear()}-${m}-${day}`
 }
 
-const selectedDate = ref(localDate())
-const foods = ref<FoodItem[]>([])
+const selectedDate = ref(typeof route.query.date === 'string' ? route.query.date : localDate())
+const ratioVisible = ref(false)
 const daily = ref<DailyNutrition>({
   date: selectedDate.value,
   records: [],
@@ -130,18 +111,7 @@ const daily = ref<DailyNutrition>({
   goal: null,
   remaining: null,
 })
-const addVisible = ref(false)
-const adding = ref(false)
-const recordForm = reactive<{ mealType: string; foodId?: number; amountGrams: number }>({
-  mealType: 'BREAKFAST',
-  amountGrams: 100,
-})
 
-const selectedFood = computed(() => foods.value.find((f) => f.id === recordForm.foodId))
-const previewCalories = computed(() => {
-  if (!selectedFood.value) return 0
-  return Math.round(selectedFood.value.caloriesPer100g * recordForm.amountGrams) / 100
-})
 const remainingCalories = computed(() => daily.value.remaining?.calories ?? 0)
 const caloriePercent = computed(() => {
   if (!daily.value.goal?.calorieTarget) return 0
@@ -179,35 +149,8 @@ async function loadDaily() {
   daily.value = res.data
 }
 
-async function loadFoods() {
-  const res: any = await foodApi.list()
-  foods.value = res.data ?? []
-}
-
-function openAdd() {
-  addVisible.value = true
-}
-
-async function addRecord() {
-  if (!recordForm.foodId) {
-    ElMessage.warning('请选择食物')
-    return
-  }
-  adding.value = true
-  try {
-    await dietApi.add({
-      recordDate: selectedDate.value,
-      mealType: recordForm.mealType,
-      foodId: recordForm.foodId,
-      amountGrams: recordForm.amountGrams,
-    })
-    ElMessage.success('已记录')
-    addVisible.value = false
-    recordForm.amountGrams = 100
-    await loadDaily()
-  } finally {
-    adding.value = false
-  }
+function goRecord() {
+  router.push({ path: '/m/nutrition/record', query: { date: selectedDate.value } })
 }
 
 async function removeRecord(record: DietRecord) {
@@ -216,9 +159,7 @@ async function removeRecord(record: DietRecord) {
   await loadDaily()
 }
 
-onMounted(async () => {
-  await Promise.all([loadFoods(), loadDaily()])
-})
+onMounted(loadDaily)
 </script>
 
 <style scoped>
@@ -244,6 +185,11 @@ onMounted(async () => {
 .macro-value small { font-size: 11px; color: #999; font-weight: 400; }
 .macro-label { font-size: 12px; color: #666; margin-top: 2px; }
 .macro-target { font-size: 11px; color: #aaa; margin-top: 2px; }
+.ratio-entry {
+  display: flex; justify-content: flex-end; align-items: center; gap: 2px;
+  margin-top: 6px; color: #9aa0aa; font-size: 11px;
+}
+.ratio-entry :deep(.el-button) { padding: 2px 4px; }
 .m-card { margin-top: 12px; border-radius: 12px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .meal-group { margin-bottom: 12px; }
