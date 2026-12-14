@@ -34,7 +34,6 @@
         <div class="card-header">
           <span>📈 最近记录</span>
           <div class="record-actions">
-            <el-button text type="primary" size="small" @click="router.push('/m/metrics')">查看全部</el-button>
             <el-button type="primary" size="small" round @click="openRecord">记录今日状态</el-button>
           </div>
         </div>
@@ -46,6 +45,9 @@
         </div>
       </div>
       <el-empty v-else :image-size="50" description="暂无记录，点右上角记录第一条吧" />
+      <div class="view-all-row">
+        <el-button text type="primary" @click="router.push('/m/metrics')">查看全部记录 →</el-button>
+      </div>
     </el-card>
 
     <el-dialog v-model="dialogVisible" title="记录今日状态" width="88%" style="max-width: 400px">
@@ -168,6 +170,7 @@ onMounted(() => {
 .m-card { border-radius: 12px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .record-actions { display: flex; align-items: center; gap: 4px; }
+.view-all-row { text-align: center; border-top: 1px solid #f0f2f6; margin-top: 8px; padding-top: 4px; }
 .record-list { display: flex; flex-direction: column; gap: 8px; }
 .record { display: flex; justify-content: space-between; padding: 10px 12px;
   background: #f7f8fa; border-radius: 8px; color: #555; }

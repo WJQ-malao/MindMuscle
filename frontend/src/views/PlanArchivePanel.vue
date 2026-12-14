@@ -7,10 +7,6 @@
             <span>📁 计划存档</span>
             <small>{{ rows.length }} 份模板</small>
           </div>
-          <el-button v-if="showViewAll" text type="primary"
-                     @click="router.push(allArchivesPath)">
-            查看全部 →
-          </el-button>
         </div>
       </template>
       <div v-if="rows.length" class="archive-list">
@@ -27,6 +23,9 @@
         </div>
       </div>
       <el-empty v-else :image-size="60" description="还没有存档，可在训练计划页把当前计划存为模板" />
+      <div v-if="showViewAll" class="archive-view-all">
+        <el-button text type="primary" @click="router.push(allArchivesPath)">查看全部存档 →</el-button>
+      </div>
     </el-card>
 
     <!-- 编辑存档内容：复用动作选择器（edit-archive 模式，按天分组、可改训练日） -->
@@ -136,4 +135,5 @@ onMounted(load)
 .archive-name { font-weight: 600; }
 .archive-sub { color: #999; font-size: 12px; margin-top: 2px; }
 .archive-ops { flex-shrink: 0; }
+.archive-view-all { text-align: center; border-top: 1px solid #f0f2f6; margin-top: 10px; padding-top: 4px; }
 </style>
