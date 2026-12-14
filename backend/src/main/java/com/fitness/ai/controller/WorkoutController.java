@@ -5,6 +5,7 @@ import com.fitness.ai.dto.CheckinRequest;
 import com.fitness.ai.dto.FatigueResult;
 import com.fitness.ai.dto.ItemUpsertRequest;
 import com.fitness.ai.dto.PlanCreateRequest;
+import com.fitness.ai.dto.PlanUpdateRequest;
 import com.fitness.ai.entity.Checkin;
 import com.fitness.ai.entity.WorkoutItem;
 import com.fitness.ai.entity.WorkoutPlan;
@@ -42,6 +43,13 @@ public class WorkoutController {
     @GetMapping("/plans")
     public Result<List<WorkoutPlan>> plans() {
         return Result.ok(workoutService.listPlans(UserContext.getUserId()));
+    }
+
+    @PutMapping("/plans/{id}")
+    public Result<WorkoutPlan> updatePlan(@PathVariable Long id,
+                                          @Valid @RequestBody PlanUpdateRequest request) {
+        return Result.ok(workoutService.updatePlanDetails(
+                UserContext.getUserId(), id, request.title(), request.goal()));
     }
 
     @PostMapping("/plans")

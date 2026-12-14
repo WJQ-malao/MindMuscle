@@ -78,6 +78,18 @@ public class WorkoutService {
                 .orderByAsc(WorkoutItem::getSort));
     }
 
+    @Transactional
+    public WorkoutPlan updatePlanDetails(Long userId, Long planId, String title, String goal) {
+        WorkoutPlan plan = planMapper.selectById(planId);
+        if (plan == null || !plan.getUserId().equals(userId)) {
+            throw new IllegalArgumentException("计划不存在或无权操作");
+        }
+        plan.setTitle(title.trim());
+        plan.setGoal(goal == null || goal.isBlank() ? null : goal.trim());
+        planMapper.updateById(plan);
+        return plan;
+    }
+
     /** 规则模板生成训练计划：具体动作编排由确定性规则完成，
      * 大模型只负责对话和触发，不参与数值与编排决策（护栏设计）。
      * AI 计划为连续 1-3 天；没有进行中计划时从今天开始，否则从明天开始。

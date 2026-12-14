@@ -6,6 +6,7 @@
         <div>
           <h2>{{ currentPlan?.title || '本周训练计划' }}</h2>
           <p>{{ currentPlan ? `${currentPlan.goal || '科学训练'} · ${currentWeekRange}` : '制定每周训练安排，完成一组点亮一格' }}</p>
+          <button v-if="currentPlan" type="button" class="plan-info-btn" @click="openPlanInfo">编辑计划信息</button>
         </div>
         <div class="hero-stats">
           <div><b>{{ trainingDays }}</b><span>本周训练日</span></div>
@@ -92,6 +93,21 @@
     <ExercisePicker :visible="pickerVisible" :mode="pickerMode" :plan-id="currentPlanId"
                     :day-of-week="Number(day)"
                     @close="pickerVisible = false" @finish="onPickerFinish" @apply="onPickerApply" />
+
+    <el-dialog v-model="planInfoVisible" title="编辑计划信息" width="440px">
+      <el-form label-width="90px">
+        <el-form-item label="计划名称"><el-input v-model="planInfoForm.title" maxlength="200" /></el-form-item>
+        <el-form-item label="训练目标">
+          <el-select v-model="planInfoForm.goal" style="width:100%">
+            <el-option v-for="g in ['增肌','减脂','塑形','力量','耐力','保持']" :key="g" :value="g" :label="g" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="planInfoVisible = false">取消</el-button>
+        <el-button type="primary" :loading="planInfoSaving" @click="savePlanInfo">保存</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 新建计划：填信息创建 -->
     <el-dialog v-model="newPlanVisible" title="创建训练计划" width="440px">
@@ -216,6 +232,9 @@ const pickerVisible = ref(false)
 const pickerMode = ref<'new-plan' | 'edit-day'>('new-plan')
 const basket = ref<BasketItem[]>([])
 const newPlanForm = reactive({ title: '', goal: '增肌', daysPerWeek: 4 })
+const planInfoVisible = ref(false)
+const planInfoSaving = ref(false)
+const planInfoForm = reactive({ title: '', goal: '增肌' })
 
 const checkinVisible = ref(false)
 const checkinSaving = ref(false)
@@ -372,6 +391,29 @@ async function onPickerApply(diff: ApplyDiff) {
   loadMarkedDates(pickedDate.value)
 }
 
+function openPlanInfo() {
+  if (!currentPlan.value) return
+  planInfoForm.title = currentPlan.value.title
+  planInfoForm.goal = currentPlan.value.goal || '保持'
+  planInfoVisible.value = true
+}
+
+async function savePlanInfo() {
+  if (!planInfoForm.title.trim()) {
+    ElMessage.warning('请填写计划名称')
+    return
+  }
+  planInfoSaving.value = true
+  try {
+    await workoutApi.updatePlan(currentPlanId.value!, planInfoForm)
+    planInfoVisible.value = false
+    ElMessage.success('计划信息已更新')
+    await load()
+  } finally {
+    planInfoSaving.value = false
+  }
+}
+
 async function savePlan() {
   if (!newPlanForm.title.trim()) {
     ElMessage.warning('请填写计划名称')
@@ -475,6 +517,7 @@ onMounted(async () => {
 .hero-main { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .workout-hero h2 { margin: 0; font-size: 24px; }
 .workout-hero p { margin: 7px 0 0; font-size: 13px; opacity: 0.76; }
+.plan-info-btn { margin-top: 10px; padding: 5px 10px; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font-size: 11px; cursor: pointer; }
 .hero-stats { display: flex; gap: 12px; }
 .hero-stats > div {
   min-width: 92px; padding: 10px 14px; border-radius: 12px; text-align: center;

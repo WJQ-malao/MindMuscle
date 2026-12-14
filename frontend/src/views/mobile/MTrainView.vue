@@ -4,6 +4,7 @@
       <div class="hero-overline">TRAINING OVERVIEW</div>
       <h3>{{ activePlan?.title || '本周训练计划' }}</h3>
       <p>{{ activePlan ? `${activePlan.goal || '科学训练'} · ${currentWeekRange}` : '从一个动作开始，完成每一次训练' }}</p>
+      <button v-if="activePlan" type="button" class="plan-info-btn" @click="openPlanInfo">编辑计划信息</button>
       <div class="hero-stats">
         <div><b>{{ trainingDays }}</b><span>训练日</span></div>
         <div><b>{{ currentDayHasItems ? itemsByDay(Number(day)).length : 0 }}</b><span>当日动作</span></div>
@@ -31,7 +32,7 @@
       <div class="week-strip">
         <button v-for="(d, idx) in days" :key="d.value" type="button" class="day-card"
                 :class="{ active: day === String(d.value), today: isTabToday(idx), planned: itemsByDay(d.value).length }"
-                @click="selectDay(d.value)">
+                @pointerup="selectDay(d.value)" @keyup.enter="selectDay(d.value)">
           <span>{{ d.label }}</span><b>{{ fmtMD(weekDates[idx]) }}</b>
         </button>
       </div>
@@ -68,6 +69,21 @@
     <ExercisePicker :visible="pickerVisible" :mode="pickerMode" :plan-id="activePlan?.id"
                     :day-of-week="Number(day)"
                     @close="pickerVisible = false" @finish="onBasketFinish" @apply="onPickerApply" />
+
+    <el-dialog v-model="planInfoVisible" title="编辑计划信息" width="90%" style="max-width: 420px">
+      <el-form label-width="90px">
+        <el-form-item label="计划名称"><el-input v-model="planInfoForm.title" maxlength="200" /></el-form-item>
+        <el-form-item label="训练目标">
+          <el-select v-model="planInfoForm.goal" style="width:100%">
+            <el-option v-for="g in ['增肌','减脂','塑形','力量','耐力','保持']" :key="g" :value="g" :label="g" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="planInfoVisible = false">取消</el-button>
+        <el-button type="primary" :loading="planInfoSaving" @click="savePlanInfo">保存</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 新建计划：填信息创建 -->
     <el-dialog v-model="newPlanVisible" title="创建训练计划" width="90%" style="max-width: 420px">
@@ -190,6 +206,9 @@ const basket = ref<BasketItem[]>([])
 const newPlanVisible = ref(false)
 const planSaving = ref(false)
 const newPlanForm = reactive({ title: '', goal: '增肌', daysPerWeek: 4 })
+const planInfoVisible = ref(false)
+const planInfoSaving = ref(false)
+const planInfoForm = reactive({ title: '', goal: '增肌' })
 
 const checkinVisible = ref(false)
 const saving = ref(false)
@@ -283,6 +302,29 @@ function onBasketFinish(selected: BasketItem[]) {
   pickerVisible.value = false
   newPlanForm.title = ''
   newPlanVisible.value = true
+}
+
+function openPlanInfo() {
+  if (!activePlan.value) return
+  planInfoForm.title = activePlan.value.title
+  planInfoForm.goal = activePlan.value.goal || '保持'
+  planInfoVisible.value = true
+}
+
+async function savePlanInfo() {
+  if (!planInfoForm.title.trim()) {
+    ElMessage.warning('请填写计划名称')
+    return
+  }
+  planInfoSaving.value = true
+  try {
+    const res: any = await workoutApi.updatePlan(activePlan.value!.id, planInfoForm)
+    activePlan.value = res.data
+    planInfoVisible.value = false
+    ElMessage.success('计划信息已更新')
+  } finally {
+    planInfoSaving.value = false
+  }
 }
 
 async function savePlan() {
@@ -409,6 +451,7 @@ onMounted(async () => {
 .hero-overline { font-size: 9px; letter-spacing: 1.6px; opacity: 0.55; }
 .training-hero h3 { margin: 7px 0 0; font-size: 20px; }
 .training-hero p { margin: 6px 0 0; font-size: 12px; opacity: 0.75; }
+.plan-info-btn { margin-top: 10px; padding: 5px 10px; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font-size: 11px; cursor: pointer; }
 .hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
 .hero-stats > div { padding: 8px 4px; border-radius: 10px; text-align: center; background: rgba(255,255,255,.12); }
 .hero-stats b { display: block; font-size: 20px; }

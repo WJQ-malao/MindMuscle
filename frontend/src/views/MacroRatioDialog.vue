@@ -1,5 +1,6 @@
 <template>
-  <el-dialog v-model="visible" title="每日营养素摄入" width="560px" append-to-body>
+  <el-dialog v-model="visible" title="每日营养素摄入" width="560px" append-to-body
+             class="macro-ratio-dialog">
     <template v-if="goal">
       <div class="dialog-sub">三大营养素比例 · 热量目标 {{ goal.calorieTarget }} kcal</div>
 
@@ -205,6 +206,11 @@ function round1(value: number): number {
 </script>
 
 <style scoped>
+:global(.macro-ratio-dialog) {
+  max-width: 92vw; max-height: 90dvh; display: flex; flex-direction: column;
+}
+:global(.macro-ratio-dialog .el-dialog__body) { overflow-y: auto; min-height: 0; }
+:global(.macro-ratio-dialog .el-dialog__footer) { flex-shrink: 0; }
 .dialog-sub { color: #9aa0aa; font-size: 12px; margin: -6px 0 16px; }
 .macro-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .macro-card {

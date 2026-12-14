@@ -260,6 +260,8 @@ export const workoutApi = {
     daysPerWeek: number
     items: PlanItemPayload[]
   }) => request.post('/plans', data),
+  updatePlan: (planId: number, data: { title: string; goal?: string }) =>
+    request.put(`/plans/${planId}`, data),
   items: (planId: number) => request.get(`/plans/${planId}/items`),
   addItem: (planId: number, data: ItemPayload) => request.post(`/plans/${planId}/items`, data),
   updateItem: (itemId: number, data: ItemPayload) => request.put(`/items/${itemId}`, data),
