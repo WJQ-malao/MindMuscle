@@ -72,9 +72,9 @@
 
     <el-dialog v-model="planInfoVisible" title="编辑计划信息" width="90%" style="max-width: 420px">
       <el-form label-width="90px">
-        <el-form-item label="计划名称"><el-input v-model="planInfoForm.title" maxlength="200" /></el-form-item>
+        <el-form-item label="计划名称"><el-input v-model="planInfoForm.title" maxlength="200" placeholder="留空则使用默认名称" clearable /></el-form-item>
         <el-form-item label="训练目标">
-          <el-select v-model="planInfoForm.goal" style="width:100%">
+          <el-select v-model="planInfoForm.goal" style="width:100%" clearable placeholder="默认：保持">
             <el-option v-for="g in ['增肌','减脂','塑形','力量','耐力','保持']" :key="g" :value="g" :label="g" />
           </el-select>
         </el-form-item>
@@ -307,15 +307,11 @@ function onBasketFinish(selected: BasketItem[]) {
 function openPlanInfo() {
   if (!activePlan.value) return
   planInfoForm.title = activePlan.value.title
-  planInfoForm.goal = activePlan.value.goal || '保持'
+  planInfoForm.goal = activePlan.value.goal || ''
   planInfoVisible.value = true
 }
 
 async function savePlanInfo() {
-  if (!planInfoForm.title.trim()) {
-    ElMessage.warning('请填写计划名称')
-    return
-  }
   planInfoSaving.value = true
   try {
     const res: any = await workoutApi.updatePlan(activePlan.value!.id, planInfoForm)

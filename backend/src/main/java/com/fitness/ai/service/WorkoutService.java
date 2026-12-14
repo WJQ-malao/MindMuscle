@@ -84,8 +84,9 @@ public class WorkoutService {
         if (plan == null || !plan.getUserId().equals(userId)) {
             throw new IllegalArgumentException("计划不存在或无权操作");
         }
-        plan.setTitle(title.trim());
-        plan.setGoal(goal == null || goal.isBlank() ? null : goal.trim());
+        String normalizedGoal = goal == null || goal.isBlank() ? "保持" : goal.trim();
+        plan.setTitle(title == null || title.isBlank() ? normalizedGoal + "·训练计划" : title.trim());
+        plan.setGoal(normalizedGoal);
         planMapper.updateById(plan);
         return plan;
     }
