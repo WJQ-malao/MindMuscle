@@ -1,5 +1,6 @@
 <template>
   <div>
+    <div class="nutrition-hero">
     <div class="mm-page-header header-row">
       <div>
         <h2>饮食营养</h2>
@@ -43,6 +44,7 @@
         </el-card>
       </el-col>
     </el-row>
+    </div>
 
     <el-card shadow="hover" class="macro-card">
       <div class="macro-head">
@@ -77,6 +79,7 @@
               <span>🍽️ 今日饮食</span>
               <div class="header-actions">
                 <span class="muted">{{ selectedDate }}</span>
+                <FoodRecognitionEntry show-meal-selector @confirm="saveRecognized" />
                 <el-button type="primary" @click="goRecord">＋ 记录饮食</el-button>
               </div>
             </div>
@@ -114,12 +117,14 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import MacroRatioDialog from './MacroRatioDialog.vue'
+import FoodRecognitionEntry from './FoodRecognitionEntry.vue'
 import { useDateMarks } from '../utils/useDateMarks'
 import {
   dietApi,
   nutritionApi,
   type DailyNutrition,
   type DietRecord,
+  type FoodRecognitionItem,
 } from '../api'
 
 const router = useRouter()
@@ -194,6 +199,25 @@ function disableFuture(date: Date): boolean {
   return date.getTime() > Date.now()
 }
 
+async function saveRecognized(item: FoodRecognitionItem, mealType: string) {
+  await dietApi.add({
+    recordDate: selectedDate.value,
+    mealType,
+    foodId: item.matchedFood?.id ?? null,
+    custom: !item.matchedFood,
+    customFood: item.matchedFood ? null : {
+      name: item.recognizedName,
+      caloriesPer100g: item.caloriesPer100g ?? 0,
+      proteinPer100g: item.proteinPer100g ?? 0,
+      carbsPer100g: item.carbsPer100g ?? 0,
+      fatPer100g: item.fatPer100g ?? 0,
+    },
+    amountGrams: item.estimatedGrams,
+  })
+  await loadDaily()
+  loadMarkedDates(selectedDate.value)
+}
+
 function goRecord() {
   router.push({ path: '/nutrition/record', query: { date: selectedDate.value } })
 }
@@ -222,6 +246,24 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.nutrition-hero {
+  margin-bottom: 16px; padding: 20px; border-radius: 18px;
+  background: linear-gradient(135deg, #4f7cff 0%, #7a5af8 100%);
+  box-shadow: 0 12px 28px rgba(91, 124, 255, 0.22); color: #fff;
+}
+.nutrition-hero :deep(.mm-page-header h2) { color: #fff; }
+.nutrition-hero :deep(.mm-page-header .sub) { color: rgba(255,255,255,0.78); }
+.nutrition-hero .summary-row :deep(.el-col) { margin-bottom: 0; }
+.nutrition-hero :deep(.stat-card) {
+  border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.14);
+  backdrop-filter: blur(8px); box-shadow: none;
+}
+.nutrition-hero .stat-label { color: rgba(255,255,255,0.75); }
+.nutrition-hero .stat-value, .nutrition-hero .stat-value small { color: #fff; }
+.nutrition-hero .stat-value.over { color: #ffe1e1; }
+.nutrition-hero :deep(.el-input__wrapper) { background: rgba(255,255,255,0.9); }
+.nutrition-hero .metabolism-btn { color: #667eea; background: #fff; }
+.nutrition-hero .metabolism-btn:hover { background: #f0f3ff; }
 .summary-row :deep(.el-col) { margin-bottom: 14px; }
 .stat-card { padding: 2px 4px; }
 .stat-label { color: #8a8f99; font-size: 13px; }

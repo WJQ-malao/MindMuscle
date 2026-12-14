@@ -19,6 +19,7 @@ const router = createRouter({
         { path: 'dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: '数据看板' } },
         { path: 'chat', component: () => import('../views/ChatView.vue'), meta: { title: 'AI 教练' } },
         { path: 'metrics', component: () => import('../views/BodyMetricView.vue'), meta: { title: '我的' } },
+        { path: 'archives', component: () => import('../views/PlanArchivesView.vue'), meta: { title: '全部计划存档' } },
         { path: 'workout', component: () => import('../views/WorkoutView.vue'), meta: { title: '训练计划' } },
         { path: 'nutrition', component: () => import('../views/NutritionView.vue'), meta: { title: '饮食营养' } },
         { path: 'nutrition/metabolism', component: () => import('../views/MetabolismView.vue'), meta: { title: '代谢计算' } },
@@ -44,6 +45,7 @@ const router = createRouter({
         { path: 'notices', component: () => import('../views/NoticeView.vue'), meta: { title: '消息中心' } },
         { path: 'train', component: () => import('../views/mobile/MTrainView.vue'), meta: { title: '训练', tab: true } },
         { path: 'profile', component: () => import('../views/mobile/MProfileView.vue'), meta: { title: '我的', tab: true } },
+        { path: 'archives', component: () => import('../views/PlanArchivesView.vue'), meta: { title: '全部计划存档' } },
         // 管理员：复用 PC 端页面（表格类组件在窄屏下可横向滚动）
         { path: 'admin', component: () => import('../views/mobile/MAdminView.vue'), meta: { title: '平台管理', admin: true } },
         { path: 'admin/knowledge', component: () => import('../views/KnowledgeView.vue'), meta: { title: '知识库管理', admin: true } },

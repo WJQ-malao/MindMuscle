@@ -80,13 +80,13 @@ public class WorkoutService {
 
     /** 规则模板生成训练计划：具体动作编排由确定性规则完成，
      * 大模型只负责对话和触发，不参与数值与编排决策（护栏设计）。
-     * 一天一计划：计划绑定当前周（周一至周日），训练日按经典分化均匀分布在一周内。
+     * AI 计划为连续 1-3 天；没有进行中计划时从今天开始，否则从明天开始。
      * 新计划创建时自动归档旧的进行中计划，保证同时只有一个 ACTIVE。
      */
     @Transactional
-    public WorkoutPlan generatePlan(Long userId, String goal, int daysPerWeek) {
-        if (daysPerWeek < 1 || daysPerWeek > 7) {
-            throw new IllegalArgumentException("每周训练天数必须在 1-7 之间");
+    public WorkoutPlan generatePlan(Long userId, String goal, int days) {
+        if (days < 1 || days > 3) {
+            throw new IllegalArgumentException("AI 生成的连续训练天数必须在 1-3 之间");
         }
         archiveExpiredPlans(userId);
         List<WorkoutPlan> activePlans = planMapper.selectList(new LambdaQueryWrapper<WorkoutPlan>()
@@ -97,35 +97,28 @@ public class WorkoutService {
             planMapper.updateById(old);
         }
 
-        LocalDate weekStart = currentWeekMonday();
+        LocalDate startDate = activePlans.isEmpty() ? LocalDate.now() : LocalDate.now().plusDays(1);
+        LocalDate endDate = startDate.plusDays(days - 1L);
+        LocalDate weekStart = startDate.minusDays(startDate.getDayOfWeek().getValue() - 1L);
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("MM/dd");
         WorkoutPlan plan = new WorkoutPlan();
         plan.setUserId(userId);
         plan.setGoal(goal);
         plan.setStatus("ACTIVE");
         plan.setSource("AI");
         plan.setWeekStart(weekStart);
-        plan.setTitle(goal + "·本周训练（" + weekRangeText(weekStart) + "）");
+        plan.setTitle(goal + "·连续" + days + "天（" + startDate.format(fmt) + "-" + endDate.format(fmt) + "）");
         planMapper.insert(plan);
 
-        List<WorkoutItem> items = buildTemplate(goal, trainingDays(daysPerWeek));
+        int[] consecutiveDays = java.util.stream.IntStream.range(0, days)
+                .map(i -> startDate.plusDays(i).getDayOfWeek().getValue())
+                .toArray();
+        List<WorkoutItem> items = buildTemplate(goal, consecutiveDays);
         for (WorkoutItem item : items) {
             item.setPlanId(plan.getId());
             itemMapper.insert(item);
         }
         return plan;
-    }
-
-    /** 经典训练日分布：N 练均匀地落在一周内（留出恢复日） */
-    private int[] trainingDays(int daysPerWeek) {
-        return switch (daysPerWeek) {
-            case 1 -> new int[]{4};
-            case 2 -> new int[]{2, 5};
-            case 3 -> new int[]{1, 3, 5};
-            case 4 -> new int[]{1, 2, 4, 6};
-            case 5 -> new int[]{1, 2, 3, 5, 6};
-            case 6 -> new int[]{1, 2, 3, 4, 5, 6};
-            default -> new int[]{1, 2, 3, 4, 5, 6, 7};
-        };
     }
 
     /** 经典分化模板：根据本周训练日列表轮换肌群 */

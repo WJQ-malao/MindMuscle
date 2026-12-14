@@ -3,11 +3,18 @@
     <el-card shadow="never" class="archive-panel">
       <template #header>
         <div class="card-header">
-          <span>📁 计划存档</span>
+          <div>
+            <span>📁 计划存档</span>
+            <small>{{ rows.length }} 份模板</small>
+          </div>
+          <el-button v-if="showViewAll && rows.length > limit" text type="primary"
+                     @click="router.push(allArchivesPath)">
+            查看全部 →
+          </el-button>
         </div>
       </template>
       <div v-if="rows.length" class="archive-list">
-        <div v-for="a in rows" :key="a.id" class="archive-row">
+        <div v-for="a in visibleRows" :key="a.id" class="archive-row">
           <div class="archive-info">
             <div class="archive-name">{{ a.name }}</div>
             <div class="archive-sub">{{ a.goal || '未设目标' }} · {{ (a.createTime || '').slice(0, 10) }}</div>
@@ -37,12 +44,20 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
 import { archiveApi, type ArchiveItemPayload, type PlanArchive } from '../api'
 import ExercisePicker from './ExercisePicker.vue'
 
 const rows = ref<PlanArchive[]>([])
+const props = withDefaults(defineProps<{ limit?: number; showViewAll?: boolean }>(), {
+  limit: 2, showViewAll: true,
+})
+const route = useRoute()
+const router = useRouter()
+const visibleRows = computed(() => props.limit > 0 ? rows.value.slice(0, props.limit) : rows.value)
+const allArchivesPath = computed(() => route.path.startsWith('/m') ? '/m/archives' : '/archives')
 const renameVisible = ref(false)
 const renameValue = ref('')
 const renameTarget = ref<PlanArchive>()
@@ -104,13 +119,19 @@ onMounted(load)
 </script>
 
 <style scoped>
-.archive-panel { border-radius: 12px; }
+.archive-panel { border-radius: 16px; border: 1px solid #eceff7; }
+.archive-panel :deep(.el-card__header) { border-bottom-color: #eff1f6; }
 .card-header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
-.archive-list { display: flex; flex-direction: column; gap: 8px; }
+.card-header > div { display: flex; align-items: baseline; gap: 8px; }
+.card-header small { color: #a0a6b3; font-size: 11px; font-weight: 400; }
+.archive-list { display: flex; flex-direction: column; gap: 10px; }
 .archive-row {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 10px 12px; background: #f7f8fa; border-radius: 8px; gap: 8px;
+  padding: 13px 14px; background: linear-gradient(135deg,#f8faff,#f6f3ff);
+  border: 1px solid #edf0fa; border-radius: 12px; gap: 12px;
+  transition: transform .18s, box-shadow .18s;
 }
+.archive-row:hover { transform: translateY(-1px); box-shadow: 0 7px 18px rgba(91,95,207,.08); }
 .archive-info { min-width: 0; }
 .archive-name { font-weight: 600; }
 .archive-sub { color: #999; font-size: 12px; margin-top: 2px; }

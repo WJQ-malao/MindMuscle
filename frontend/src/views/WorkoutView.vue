@@ -1,10 +1,20 @@
 <template>
   <div>
-    <div class="mm-page-header">
-      <h2>训练计划</h2>
-      <div class="sub">制定每周训练安排，完成一组点亮一格</div>
+    <div class="workout-hero">
+      <div class="hero-overline">TRAINING OVERVIEW</div>
+      <div class="hero-main">
+        <div>
+          <h2>{{ currentPlan?.title || '本周训练计划' }}</h2>
+          <p>{{ currentPlan ? `${currentPlan.goal || '科学训练'} · ${currentWeekRange}` : '制定每周训练安排，完成一组点亮一格' }}</p>
+        </div>
+        <div class="hero-stats">
+          <div><b>{{ trainingDays }}</b><span>本周训练日</span></div>
+          <div><b>{{ currentDayItems.length }}</b><span>今日动作</span></div>
+          <div><b>{{ fatigue.fatigueScore }}</b><span>疲劳指数</span></div>
+        </div>
+      </div>
     </div>
-    <el-card shadow="hover">
+    <el-card shadow="hover" class="workout-card">
       <!-- 一天一计划：计划始终为当前 ACTIVE 计划；上方日期选择器可切换查看任意一周，停留于选中的那天（历史周打卡只读） -->
       <div class="toolbar">
         <div class="plan-head">
@@ -39,7 +49,9 @@
           </template>
           <el-table v-if="itemsByDay(d.value).length" :data="itemsByDay(d.value)" stripe>
             <el-table-column prop="exerciseName" label="动作" min-width="160" />
-            <el-table-column prop="muscleGroup" label="肌群" width="90" />
+            <el-table-column label="肌群" width="100">
+              <template #default="{ row }"><span class="muscle-tag">{{ row.muscleGroup }}</span></template>
+            </el-table-column>
             <el-table-column label="安排" width="190">
               <template #default="{ row }">
                 {{ row.weightKg ? row.weightKg + 'kg · ' : '' }}{{ row.sets }} 组 x {{ row.reps }}{{ row.muscleGroup === '有氧' ? ' 分钟' : ' 次' }}
@@ -222,6 +234,7 @@ const currentPlan = computed(() => plans.value.find((p) => p.id === currentPlanI
 const itemsByDay = (d: number) => items.value.filter((i) => i.dayOfWeek === d)
 /** 当前选中那一天的训练项（编辑/创建按天维度） */
 const currentDayItems = computed(() => itemsByDay(Number(day.value)))
+const trainingDays = computed(() => new Set(items.value.map((item) => item.dayOfWeek)).size)
 
 async function load() {
   loading.value = true
@@ -453,6 +466,34 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.workout-hero {
+  margin-bottom: 16px; padding: 20px 24px; border-radius: 18px; color: #fff;
+  background: linear-gradient(135deg, #172554 0%, #4f46e5 58%, #7c3aed 100%);
+  box-shadow: 0 12px 30px rgba(79, 70, 229, 0.24);
+}
+.hero-overline { font-size: 10px; letter-spacing: 2px; opacity: 0.55; margin-bottom: 6px; }
+.hero-main { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.workout-hero h2 { margin: 0; font-size: 24px; }
+.workout-hero p { margin: 7px 0 0; font-size: 13px; opacity: 0.76; }
+.hero-stats { display: flex; gap: 12px; }
+.hero-stats > div {
+  min-width: 92px; padding: 10px 14px; border-radius: 12px; text-align: center;
+  background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.13);
+}
+.hero-stats b { display: block; font-size: 22px; }
+.hero-stats span { display: block; margin-top: 2px; font-size: 11px; opacity: 0.72; }
+.workout-card { border-radius: 16px; }
+.workout-card :deep(.el-table__header th) { background: #f6f7fb; color: #606266; font-weight: 600; }
+.workout-card :deep(.el-table__row) { transition: background 0.2s; }
+.muscle-tag {
+  display: inline-flex; padding: 4px 9px; border-radius: 999px;
+  background: #eef2ff; color: #5b5fcf; font-size: 12px;
+}
+@media (max-width: 800px) {
+  .hero-main { align-items: flex-start; flex-direction: column; }
+  .hero-stats { width: 100%; }
+  .hero-stats > div { flex: 1; min-width: 0; }
+}
 .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 .toolbar > * { flex-shrink: 0; }
 .plan-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
@@ -470,12 +511,13 @@ onMounted(async () => {
 .set-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .set-chip {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; border-radius: 6px;
-  border: 1px solid #dcdfe6; color: #909399; font-size: 12px; cursor: pointer;
+  width: 30px; height: 30px; border-radius: 9px;
+  border: 1px solid #dfe3ec; color: #7b8495; font-size: 12px; cursor: pointer;
+  background: #f8f9fc; transition: transform 0.15s, border-color 0.15s, color 0.15s;
   user-select: none;
 }
-.set-chip:hover { border-color: #67c23a; color: #67c23a; }
-.set-chip.done { background: #67c23a; border-color: #67c23a; color: #fff; }
+.set-chip:hover { border-color: #67c23a; color: #67c23a; transform: translateY(-2px); }
+.set-chip.done { background: linear-gradient(135deg,#67c23a,#4ea72c); border-color: transparent; color: #fff; box-shadow: 0 4px 10px rgba(103,194,58,.22); }
 .set-chip.done:hover { background: #f56c6c; border-color: #f56c6c; }
 /* 查看历史日期：打卡格子只读 */
 .set-chip.readonly { cursor: default; }

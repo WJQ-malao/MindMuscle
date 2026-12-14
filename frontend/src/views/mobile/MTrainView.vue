@@ -1,64 +1,68 @@
 <template>
   <div>
-    <div class="m-header">
-      <h3 class="m-title">🏋️ 训练计划</h3>
-      <div class="m-actions">
-        <div class="fatigue-pill" :class="fatigue.level.toLowerCase()">
-          疲劳 <b>{{ fatigue.fatigueScore }}</b>
-        </div>
-        <!-- 有计划：头部按钮直接打开动作选择器编辑当天（与 PC 端一致，无编辑模式） -->
-        <el-button v-if="!activePlan" size="small" @click="openNewPlanPicker">创建计划</el-button>
-        <template v-else>
-          <el-button size="small" plain @click="openArchiveDialog">存为模板</el-button>
-          <el-button size="small" plain type="primary" @click="openDayPicker">
-            {{ currentDayHasItems ? '编辑计划' : '添加动作' }}
-          </el-button>
-        </template>
+    <div class="training-hero">
+      <div class="hero-overline">TRAINING OVERVIEW</div>
+      <h3>{{ activePlan?.title || '本周训练计划' }}</h3>
+      <p>{{ activePlan ? `${activePlan.goal || '科学训练'} · ${currentWeekRange}` : '从一个动作开始，完成每一次训练' }}</p>
+      <div class="hero-stats">
+        <div><b>{{ trainingDays }}</b><span>训练日</span></div>
+        <div><b>{{ currentDayHasItems ? itemsByDay(Number(day)).length : 0 }}</b><span>当日动作</span></div>
+        <div><b>{{ fatigue.fatigueScore }}</b><span>疲劳指数</span></div>
       </div>
     </div>
 
-    <el-card shadow="never" class="m-card">
+    <section class="training-board">
       <div class="plan-week m-week-row">
         <el-date-picker v-model="pickedDate" type="date" value-format="YYYY-MM-DD" :clearable="false"
                         :editable="false" placeholder="选择日期" size="small" style="width: 150px"
                         :cell-class-name="cellClassName" @panel-change="onPanelChange"
                         @change="onDatePicked" />
         <span>{{ isCurrentWeek ? '本周 ' : '' }}{{ currentWeekRange }}</span>
-      </div>
-      <el-tabs v-model="day" @tab-change="onTabChange">
-        <el-tab-pane v-for="(d, idx) in days" :key="d.value" :name="String(d.value)">
-          <template #label>
-            <span :class="{ 'tab-today': isTabToday(idx) }">{{ d.label }} {{ fmtMD(weekDates[idx]) }}</span>
-          </template>
-          <div v-if="itemsByDay(d.value).length" class="item-list">
-            <div v-for="it in itemsByDay(d.value)" :key="it.id" class="train-item">
-              <div>
-                <div class="exercise">{{ it.exerciseName }}</div>
-                <div class="detail">{{ it.muscleGroup }} · {{ it.weightKg ? it.weightKg + 'kg · ' : '' }}{{ it.sets }}组x{{ it.reps }}{{ it.muscleGroup === '有氧' ? '分钟' : '次' }}</div>
-              </div>
-              <!-- 所有动作统一按组打卡格子；查看历史日期时只读 -->
-              <div class="set-chips">
-                <span v-for="i in it.sets" :key="i"
-                      class="set-chip" :class="{ done: isSetDone(it.id, i), readonly: !isViewingToday }"
-                      @click="isViewingToday && onSetChip(it, i)">
-                  {{ isSetDone(it.id, i) ? '✓' : i }}
-                </span>
-              </div>
-            </div>
-          </div>
-          <el-empty v-else :image-size="50"
-                    :description="activePlan ? '这天休息日' : '这天还没有训练计划'">
-            <el-button v-if="activePlan" size="small" type="primary" round plain @click="openDayPicker">
-              为这天添加动作
+        <div class="m-actions">
+          <el-button v-if="!activePlan" size="small" @click="openNewPlanPicker">创建计划</el-button>
+          <template v-else>
+            <el-button size="small" plain @click="openArchiveDialog">存为模板</el-button>
+            <el-button size="small" plain type="primary" @click="openDayPicker">
+              {{ currentDayHasItems ? '编辑计划' : '添加动作' }}
             </el-button>
-            <template v-else>
-              <el-button size="small" type="primary" round @click="openNewPlanPicker">为这天创建计划</el-button>
-              <el-button size="small" round plain @click="$router.push('/m/chat')">让 AI 帮你生成</el-button>
-            </template>
-          </el-empty>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+          </template>
+        </div>
+      </div>
+      <div class="week-strip">
+        <button v-for="(d, idx) in days" :key="d.value" type="button" class="day-card"
+                :class="{ active: day === String(d.value), today: isTabToday(idx), planned: itemsByDay(d.value).length }"
+                @click="selectDay(d.value)">
+          <span>{{ d.label }}</span><b>{{ fmtMD(weekDates[idx]) }}</b>
+        </button>
+      </div>
+      <div v-if="itemsByDay(Number(day)).length" class="item-list">
+        <div v-for="it in itemsByDay(Number(day))" :key="it.id" class="train-item">
+          <div>
+            <div class="exercise">{{ it.exerciseName }}</div>
+            <div class="detail">{{ it.muscleGroup }} · {{ it.weightKg ? it.weightKg + 'kg · ' : '' }}{{ it.sets }}组x{{ it.reps }}{{ it.muscleGroup === '有氧' ? '分钟' : '次' }}</div>
+          </div>
+          <div class="set-chips">
+            <span v-for="i in it.sets" :key="i"
+                  class="set-chip" :class="{ done: isSetDone(it.id, i), readonly: !isViewingToday }"
+                  @click="isViewingToday && onSetChip(it, i)">
+              {{ isSetDone(it.id, i) ? '✓' : i }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div v-else class="empty-workout">
+        <div class="empty-workout-icon">🏋️</div>
+        <h4>{{ activePlan ? '今天让肌肉休息一下' : '从第一份训练计划开始' }}</h4>
+        <p>{{ activePlan ? '这天没有安排动作，也可以添加一次轻量训练' : '选择动作自由创建，或让 AI 根据目标生成计划' }}</p>
+        <div class="empty-actions">
+          <el-button v-if="activePlan" size="small" type="primary" round plain @click="openDayPicker">为这天添加动作</el-button>
+          <template v-else>
+            <el-button size="small" type="primary" round @click="openNewPlanPicker">为这天创建计划</el-button>
+            <el-button size="small" round plain @click="$router.push('/m/chat')">让 AI 帮你生成</el-button>
+          </template>
+        </div>
+      </div>
+    </section>
 
     <!-- 动作选择器：新建计划 / 按天编辑 双模式（与 PC 端一致，头部按钮直接打开） -->
     <ExercisePicker :visible="pickerVisible" :mode="pickerMode" :plan-id="activePlan?.id"
@@ -161,7 +165,8 @@ const isViewingToday = computed(() => fmtISO(currentTabDate.value) === todayISO)
 const isTabToday = (idx: number) => fmtISO(weekDates.value[idx]) === todayISO
 
 /** 切换训练日：刷新该日期的打卡状态与疲劳值 */
-function onTabChange() {
+function selectDay(value: number) {
+  day.value = String(value)
   loadChecked()
   loadFatigue()
 }
@@ -206,6 +211,7 @@ function weekRangeText(ws: string) {
 }
 /** 当前查看那天是否有训练动作（决定头部按钮显示 编辑计划 还是 添加动作） */
 const currentDayHasItems = computed(() => itemsByDay(Number(day.value)).length > 0)
+const trainingDays = computed(() => new Set(items.value.map((item) => item.dayOfWeek)).size)
 
 async function load() {
   const p: any = await workoutApi.plans()
@@ -395,24 +401,59 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.m-header { display: flex; justify-content: space-between; align-items: center; margin: 4px 4px 14px; }
-.m-title { margin: 0; }
-.m-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.fatigue-pill {
-  display: flex; align-items: baseline; gap: 3px; padding: 3px 8px; border-radius: 999px;
-  background: #f1f3f7; color: #8a8f99; font-size: 11px;
+.training-hero {
+  padding: 17px; border-radius: 16px; color: #fff;
+  background: linear-gradient(135deg, #172554 0%, #4f46e5 58%, #7c3aed 100%);
+  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.23);
 }
-.fatigue-pill b { color: #606266; font-size: 15px; }
-.fatigue-pill.medium { background: #fff6e8; color: #b77a20; }
-.fatigue-pill.medium b { color: #e6a23c; }
-.fatigue-pill.high { background: #fef0f0; color: #b34a4f; }
-.fatigue-pill.high b { color: #f56c6c; }
-.m-card { border-radius: 12px; }
+.hero-overline { font-size: 9px; letter-spacing: 1.6px; opacity: 0.55; }
+.training-hero h3 { margin: 7px 0 0; font-size: 20px; }
+.training-hero p { margin: 6px 0 0; font-size: 12px; opacity: 0.75; }
+.hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.hero-stats > div { padding: 8px 4px; border-radius: 10px; text-align: center; background: rgba(255,255,255,.12); }
+.hero-stats b { display: block; font-size: 20px; }
+.hero-stats span { display: block; margin-top: 2px; font-size: 10px; opacity: .72; }
+.m-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin: 0; flex-shrink: 0; }
+.m-actions :deep(.el-button) { margin-left: 0; padding: 7px 10px; }
+.training-board { margin-top: 18px; }
+.week-strip {
+  display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 12px;
+  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+}
+.day-card {
+  flex: 0 0 67px; padding: 10px 5px; border: 1px solid #e9ebf3; border-radius: 13px;
+  background: #fff; color: #7b8495; cursor: pointer; scroll-snap-align: start;
+  transition: transform .18s, background .18s, box-shadow .18s;
+}
+.day-card span { display: block; font-size: 11px; }
+.day-card b { display: block; margin-top: 4px; font-size: 13px; }
+.day-card.planned { border-color: #d9dcff; color: #5b5fcf; }
+.day-card.today { box-shadow: inset 0 0 0 1px #8b9cff; }
+.day-card.active {
+  border-color: transparent; color: #fff; transform: translateY(-2px);
+  background: linear-gradient(135deg,#667eea,#7c4dff);
+  box-shadow: 0 7px 16px rgba(102,126,234,.25);
+}
+.empty-workout {
+  padding: 24px 18px; border-radius: 18px; text-align: center;
+  background: linear-gradient(145deg,#fff,#f3f1ff); border: 1px solid #ece9ff;
+}
+.empty-workout-icon { font-size: 34px; margin-bottom: 8px; }
+.empty-workout h4 { margin: 0; color: #303645; font-size: 17px; }
+.empty-workout p { margin: 8px auto 16px; max-width: 270px; color: #8a8f99; font-size: 12px; line-height: 1.7; }
+.empty-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .plan-week { color: #909399; font-size: 12px; margin-bottom: 8px; }
-.m-week-row { display: flex; align-items: center; gap: 8px; }
+.m-week-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .item-list { display: flex; flex-direction: column; gap: 10px; }
-.train-item { display: flex; justify-content: space-between; align-items: center;
-  padding: 12px; background: #f7f8fa; border-radius: 10px; gap: 8px; flex-wrap: wrap; }
+.train-item {
+  position: relative; display: flex; justify-content: space-between; align-items: center;
+  padding: 13px 12px 13px 15px; background: #fff; border-radius: 12px; gap: 10px; flex-wrap: wrap;
+  border: 1px solid #eef0f6; box-shadow: 0 4px 12px rgba(31,35,41,.04);
+}
+.train-item::before {
+  content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px;
+  border-radius: 3px; background: linear-gradient(#667eea,#8b5cf6);
+}
 .exercise { font-weight: 600; font-size: 16px; }
 .detail { color: #999; font-size: 12px; margin-top: 2px; }
 .checkin-form { display: flex; flex-direction: column; gap: 14px; }
@@ -425,11 +466,12 @@ onMounted(async () => {
 .set-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .set-chip {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 8px;
-  border: 1px solid #dcdfe6; color: #909399; font-size: 13px;
+  width: 32px; height: 32px; border-radius: 10px;
+  border: 1px solid #e1e5ef; color: #7b8495; font-size: 13px;
+  background: #f8f9fc; cursor: pointer; transition: transform .15s, background .15s;
 }
-.set-chip.done { background: #67c23a; border-color: #67c23a; color: #fff; }
+.set-chip:active { transform: scale(0.94); }
+.set-chip.done { background: linear-gradient(135deg,#67c23a,#4ea72c); border-color: transparent; color: #fff; box-shadow: 0 4px 10px rgba(103,194,58,.22); }
 /* 查看历史日期：打卡格子只读 */
 .set-chip.readonly { cursor: default; opacity: 0.85; }
-.tab-today { color: #409eff; font-weight: 600; }
 </style>
