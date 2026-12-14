@@ -90,7 +90,7 @@
           </div>
           <el-empty v-if="!basket.length" description="点左侧 ＋ 选择动作" :image-size="50" />
         </div>
-        <el-button type="primary" size="large" style="width: 100%" :disabled="!basket.length" @click="finish">
+        <el-button type="primary" size="large" style="width: 100%" :disabled="mode === 'new-plan' && !basket.length" @click="finish">
           {{ mode === 'new-plan' ? '完成，去创建计划' : '保存修改' }}
         </el-button>
       </aside>
