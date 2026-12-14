@@ -6,7 +6,7 @@
       <p>{{ activePlan ? (activePlan.goal || '科学训练') : '从一个动作开始，完成每一次训练' }}</p>
       <button v-if="activePlan" type="button" class="plan-info-btn" @click="openPlanInfo">编辑计划信息</button>
       <div class="hero-stats">
-        <div><b>{{ trainingDays }}</b><span>训练日</span></div>
+        <div><b>{{ trainingDays }}</b><span>本周训练日</span></div>
         <div><b>{{ currentDayHasItems ? itemsByDay(Number(day)).length : 0 }}</b><span>当日动作</span></div>
         <div><b>{{ fatigue.fatigueScore }}</b><span>疲劳指数</span></div>
       </div>
