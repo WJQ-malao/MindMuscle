@@ -61,12 +61,6 @@
           <el-input v-model="keyword" placeholder="搜索食物名称" clearable size="large">
             <template #prefix><el-icon><Search /></el-icon></template>
           </el-input>
-          <el-button type="primary" plain size="large" class="recognize-btn"
-                     :loading="recognizing" @click="imageInput?.click()">
-            拍照/上传识别
-          </el-button>
-          <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp"
-                 class="image-input" @change="onImageSelected" />
         </div>
 
         <div v-loading="loading" class="food-grid">
@@ -96,7 +90,10 @@
       <aside class="basket-panel">
         <div class="basket-header">
           <span>已选食物</span>
-          <span class="basket-count">{{ basket.length }} 项</span>
+          <div class="basket-actions">
+            <span class="basket-count">{{ basket.length }} 项</span>
+            <FoodRecognitionEntry :meal-type="recordMealType" @confirm="addRecognizedFood" />
+          </div>
         </div>
 
         <div v-if="basket.length" class="basket-list">
@@ -165,38 +162,6 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="recognitionVisible" title="AI 食物识别" width="620px"
-               class="recognition-dialog" append-to-body @close="clearRecognition">
-      <img v-if="previewUrl" :src="previewUrl" class="recognition-preview" alt="待识别食物" />
-      <div class="recognition-tip">识别与份量均为 AI 估算，请确认后再加入；未匹配食物只保存到本次饮食，不进入个人食物库。</div>
-      <div v-for="(item, index) in recognitionFoods" :key="index" class="recognition-item">
-        <div class="recognition-item-head">
-          <div>
-            <b>{{ item.recognizedName }}</b>
-            <span class="confidence">置信度 {{ Math.round(item.confidence * 100) }}%</span>
-          </div>
-          <el-tag v-if="item.matchedFood" type="success">已匹配：{{ item.matchedFood.name }}</el-tag>
-          <el-tag v-else type="warning">食物库暂无匹配</el-tag>
-        </div>
-        <div class="recognition-controls">
-          <span>估计重量</span>
-          <el-input-number v-model="item.estimatedGrams" :min="1" :max="2000" :precision="0" size="small" />
-          <span>g</span>
-        </div>
-        <div v-if="item.matchedFood" class="recognition-nutrition">
-          每100g：{{ item.matchedFood.caloriesPer100g }} kcal · 蛋白 {{ item.matchedFood.proteinPer100g }}g
-          · 碳水 {{ item.matchedFood.carbsPer100g }}g · 脂肪 {{ item.matchedFood.fatPer100g }}g
-        </div>
-        <div v-else class="recognition-nutrition">
-          AI 估算每100g：{{ item.caloriesPer100g ?? '未知' }} kcal · 蛋白 {{ item.proteinPer100g ?? '未知' }}g
-          · 碳水 {{ item.carbsPer100g ?? '未知' }}g · 脂肪 {{ item.fatPer100g ?? '未知' }}g
-        </div>
-        <div class="recognition-note">{{ item.note }}</div>
-        <el-button type="primary" size="small" @click="addRecognizedFood(item)">确认并加入已选</el-button>
-      </div>
-      <el-empty v-if="!recognitionFoods.length" :image-size="60" description="没有识别出食物，请换一张清晰图片" />
-    </el-dialog>
-
     <el-dialog v-model="configVisible" :title="`添加「${configFood?.name ?? ''}」`"
                width="380px" append-to-body>
       <div v-if="configFood" class="config-body">
@@ -230,6 +195,7 @@ import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { dietApi, foodApi, type DietRecord, type FoodItem, type FoodRecognitionItem } from '../api'
 import { useDateMarks } from '../utils/useDateMarks'
+import FoodRecognitionEntry from './FoodRecognitionEntry.vue'
 
 interface BasketFood {
   uid: number
@@ -288,11 +254,6 @@ const basket = ref<BasketFood[]>([])
 const configVisible = ref(false)
 const configFood = ref<FoodItem>()
 const configGrams = ref(100)
-const imageInput = ref<HTMLInputElement>()
-const recognizing = ref(false)
-const recognitionVisible = ref(false)
-const recognitionFoods = ref<FoodRecognitionItem[]>([])
-const previewUrl = ref('')
 const customVisible = ref(false)
 const customSaving = ref(false)
 const customForm = ref({
@@ -428,51 +389,6 @@ async function loadFoods() {
   }
 }
 
-async function onImageSelected(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
-  if (file.size > 20 * 1024 * 1024) {
-    ElMessage.warning('原始图片不能超过 20MB')
-    input.value = ''
-    return
-  }
-  recognizing.value = true
-  try {
-    const compressed = await compressImage(file)
-    previewUrl.value = URL.createObjectURL(compressed)
-    const res: any = await foodApi.recognize(compressed)
-    recognitionFoods.value = res.data?.foods ?? []
-    recognitionVisible.value = true
-  } catch (e) {
-    console.error(e)
-  } finally {
-    recognizing.value = false
-    input.value = ''
-  }
-}
-
-async function compressImage(file: File): Promise<File> {
-  const source = URL.createObjectURL(file)
-  try {
-    const image = new Image()
-    image.src = source
-    await image.decode()
-    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('当前浏览器不支持图片压缩')
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
-    if (!blob) throw new Error('图片压缩失败')
-    return new File([blob], 'food.jpg', { type: 'image/jpeg' })
-  } finally {
-    URL.revokeObjectURL(source)
-  }
-}
-
 function addRecognizedFood(item: FoodRecognitionItem) {
   const food: FoodItem = item.matchedFood ?? {
     id: 0,
@@ -491,7 +407,6 @@ function addRecognizedFood(item: FoodRecognitionItem) {
     food,
     grams: Math.round(item.estimatedGrams),
   })
-  recognitionVisible.value = false
   ElMessage.success('已加入已选食物，保存后才会写入饮食记录')
 }
 
@@ -511,12 +426,6 @@ async function createCustomFood() {
   } finally {
     customSaving.value = false
   }
-}
-
-function clearRecognition() {
-  recognitionFoods.value = []
-  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
-  previewUrl.value = ''
 }
 
 async function saveAll() {
@@ -606,17 +515,7 @@ onMounted(async () => {
 }
 .food-search-row { display: flex; gap: 10px; align-items: center; }
 .food-search-row :deep(.el-input) { flex: 1; }
-.recognize-btn { flex-shrink: 0; }
-.image-input { display: none; }
-.recognition-preview { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 10px; border-radius: 10px; }
-.recognition-tip { margin-bottom: 12px; color: #8a8f99; font-size: 12px; }
-.recognition-item { padding: 14px 0; border-top: 1px solid #eef1f6; }
-.recognition-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.confidence { margin-left: 10px; color: #9aa0aa; font-size: 12px; }
-.recognition-controls { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
-.recognition-nutrition { margin: 10px 0; color: #606266; font-size: 13px; line-height: 1.7; }
-.recognition-note { margin-bottom: 10px; color: #9aa0aa; font-size: 12px; }
-:global(.recognition-dialog), :global(.custom-food-dialog) { max-width: 92vw; }
+:global(.custom-food-dialog) { max-width: 92vw; }
 .food-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px; margin-top: 16px; min-height: 220px;
@@ -646,7 +545,8 @@ onMounted(async () => {
   position: sticky; top: 16px; background: #fff; border-radius: 14px; padding: 16px;
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(16, 24, 40, 0.06);
 }
-.basket-header { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 12px; }
+.basket-header { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 12px; align-items: center; }
+.basket-actions { display: flex; align-items: center; gap: 8px; }
 .basket-count { color: #409eff; font-size: 13px; }
 .basket-list { max-height: 390px; overflow-y: auto; }
 .basket-item { padding: 11px 0; border-bottom: 1px solid #f1f3f7; }

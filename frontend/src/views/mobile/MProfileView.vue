@@ -2,13 +2,18 @@
   <div>
     <el-card shadow="never" class="user-card">
       <div class="user-info">
-        <div class="avatar">{{ nickname.slice(0, 1) }}</div>
+        <div class="avatar" role="button" title="点击更换头像" @click="avatarUpload?.open()">
+          <img v-if="avatarUrl" :src="avatarUrl" alt="用户头像" />
+          <template v-else>{{ nickname.slice(0, 1) }}</template>
+        </div>
         <div>
           <div class="name">{{ nickname }}</div>
           <div class="sub">账号 {{ username }}</div>
         </div>
       </div>
     </el-card>
+    <div class="avatar-tip">点击头像可更换</div>
+    <AvatarUpload ref="avatarUpload" @updated="avatarUrl = $event" />
 
     <el-card shadow="never" class="notice-card" @click="router.push('/m/notices')">
       <div class="notice-row">
@@ -77,11 +82,14 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { metricApi, noticeApi, type BodyMetric } from '../../api'
 import PlanArchivePanel from '../PlanArchivePanel.vue'
+import AvatarUpload from '../AvatarUpload.vue'
 
 const router = useRouter()
 const nickname = ref(localStorage.getItem('nickname') || '用户')
 // 老会话可能没存 username，退回用昵称展示
 const username = ref(localStorage.getItem('username') || nickname.value)
+const avatarUrl = ref(localStorage.getItem('avatar') || '')
+const avatarUpload = ref<InstanceType<typeof AvatarUpload>>()
 const rows = ref<BodyMetric[]>([])
 const unreadCount = ref(0)
 const dialogVisible = ref(false)
@@ -145,7 +153,10 @@ onMounted(() => {
 .avatar {
   width: 52px; height: 52px; border-radius: 50%; background: #409eff; color: #fff;
   display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600;
+  cursor: pointer; overflow: hidden; flex-shrink: 0;
 }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-tip { margin: -6px 0 12px; color: #9aa0aa; font-size: 12px; }
 .name { font-size: 18px; font-weight: 700; }
 .sub { color: #999; font-size: 13px; margin-top: 3px; }
 .m-card { border-radius: 12px; }

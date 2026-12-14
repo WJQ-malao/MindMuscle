@@ -480,5 +480,7 @@ function isMobile() {
   .panel { align-items: stretch; padding: 16px; }
   .card { width: auto; max-width: 400px; margin: 0 auto; }
   .panel-foot { display: none; }
+  .card :deep(.el-input__inner) { font-size: 16px; }
+  .card :deep(.el-input-number) { font-size: 16px; }
 }
 </style>

@@ -1,6 +1,7 @@
 <template>
   <div>
-    <div class="hero">
+    <div class="hero" role="button" title="点击编辑代谢与营养目标"
+         @click="router.push('/m/nutrition/metabolism')">
       <div class="hero-top">
         <div>
           <div class="hero-title">饮食营养</div>
@@ -9,7 +10,7 @@
         <el-date-picker v-model="selectedDate" type="date" value-format="YYYY-MM-DD"
                         :disabled-date="disableFuture" size="small" class="date-picker"
                         :cell-class-name="cellClassName" @panel-change="onPanelChange"
-                        @change="onDateChange" />
+                        @change="onDateChange" @click.stop />
       </div>
       <div class="calorie-main">
         <span class="big">{{ daily.totals.calories }}</span>
@@ -20,6 +21,7 @@
         <span>剩余 {{ daily.goal ? remainingCalories : '-' }} kcal</span>
         <span>{{ caloriePercent }}%</span>
       </div>
+      <div class="hero-camera">🎯 点击编辑代谢与营养目标</div>
     </div>
 
     <div class="macro-grid">
@@ -38,7 +40,10 @@
       <template #header>
         <div class="card-header">
           <span>🍽️ 今日饮食</span>
-          <el-button type="primary" size="small" round @click="goRecord">＋ 记录</el-button>
+          <div class="diet-actions">
+            <FoodRecognitionEntry show-meal-selector @confirm="saveRecognized" />
+            <el-button type="primary" size="small" round @click="goRecord">＋ 记录</el-button>
+          </div>
         </div>
       </template>
       <div v-if="groupedRecords.length" class="meal-list">
@@ -61,16 +66,6 @@
       </el-empty>
     </el-card>
 
-    <el-card shadow="never" class="m-card target-card" @click="router.push('/m/nutrition/metabolism')">
-      <div class="target-row">
-        <div>
-          <div class="target-title">🎯 代谢计算</div>
-          <div class="target-sub">{{ goalText }}</div>
-        </div>
-        <span class="arrow">›</span>
-      </div>
-    </el-card>
-
     <MacroRatioDialog v-model="ratioVisible" :goal="daily.goal" @saved="loadDaily" />
   </div>
 </template>
@@ -80,12 +75,14 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import MacroRatioDialog from '../MacroRatioDialog.vue'
+import FoodRecognitionEntry from '../FoodRecognitionEntry.vue'
 import { useDateMarks } from '../../utils/useDateMarks'
 import {
   dietApi,
   nutritionApi,
   type DailyNutrition,
   type DietRecord,
+  type FoodRecognitionItem,
 } from '../../api'
 
 const router = useRouter()
@@ -137,11 +134,6 @@ const groupedRecords = computed(() =>
     }
   }).filter((g) => g.items.length > 0),
 )
-const goalText = computed(() => {
-  if (!daily.value.goal) return '尚未设置每日营养目标'
-  const labels: Record<string, string> = { LOSE_FAT: '减脂', MAINTAIN: '维持', MUSCLE_GAIN: '增肌' }
-  return `${labels[daily.value.goal.goalType] ?? ''} · ${daily.value.goal.calorieTarget} kcal/天`
-})
 
 function disableFuture(date: Date): boolean {
   return date.getTime() > Date.now()
@@ -154,6 +146,25 @@ async function loadDaily() {
 
 function onDateChange() {
   loadDaily()
+  loadMarkedDates(selectedDate.value)
+}
+
+async function saveRecognized(item: FoodRecognitionItem, mealType: string) {
+  await dietApi.add({
+    recordDate: selectedDate.value,
+    mealType,
+    foodId: item.matchedFood?.id ?? null,
+    custom: !item.matchedFood,
+    customFood: item.matchedFood ? null : {
+      name: item.recognizedName,
+      caloriesPer100g: item.caloriesPer100g ?? 0,
+      proteinPer100g: item.proteinPer100g ?? 0,
+      carbsPer100g: item.carbsPer100g ?? 0,
+      fatPer100g: item.fatPer100g ?? 0,
+    },
+    amountGrams: item.estimatedGrams,
+  })
+  await loadDaily()
   loadMarkedDates(selectedDate.value)
 }
 
@@ -177,7 +188,11 @@ onMounted(async () => {
 .hero {
   background: linear-gradient(135deg, #4f7cff 0%, #7a5af8 100%);
   color: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 10px 24px rgba(91, 124, 255, 0.28);
+  cursor: pointer;
 }
+.hero-camera { margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.2); font-size: 12px; opacity: 0.9; }
+.hero-recognition { display: none; }
+.diet-actions { display: flex; align-items: center; gap: 6px; }
 .hero-top { display: flex; justify-content: space-between; align-items: flex-start; }
 .hero-title { font-size: 20px; font-weight: 700; }
 .hero-date { font-size: 12px; opacity: 0.82; margin-top: 3px; }
@@ -210,9 +225,5 @@ onMounted(async () => {
   border-bottom: 1px solid #f3f4f6; }
 .food { font-size: 14px; font-weight: 600; }
 .detail { color: #999; font-size: 11px; margin-top: 3px; }
-.target-row { display: flex; justify-content: space-between; align-items: center; }
-.target-title { font-weight: 600; }
-.target-sub { color: #999; font-size: 12px; margin-top: 4px; }
-.arrow { font-size: 26px; color: #ccc; }
 .preview { color: #409eff; font-size: 18px; font-weight: 700; }
 </style>

@@ -51,11 +51,11 @@
 
         <div class="form-section-title goal-title">营养目标</div>
         <el-form-item label="目标类型">
-          <el-select v-model="goalForm.goalType" style="width: 100%">
-            <el-option label="减脂" value="LOSE_FAT" />
-            <el-option label="维持体重" value="MAINTAIN" />
-            <el-option label="增肌" value="MUSCLE_GAIN" />
-          </el-select>
+          <el-radio-group v-model="goalForm.goalType" class="goal-type-group">
+            <el-radio-button value="LOSE_FAT">减脂</el-radio-button>
+            <el-radio-button value="MAINTAIN">维持体重</el-radio-button>
+            <el-radio-button value="MUSCLE_GAIN">增肌</el-radio-button>
+          </el-radio-group>
         </el-form-item>
         <el-form-item label="热量目标">
           <el-input-number v-model="goalForm.calorieTarget" :min="1" :precision="1"
@@ -92,7 +92,6 @@
       </el-alert>
 
       <div class="actions">
-        <el-button :loading="calculating" @click="calculateBudget">计算建议目标</el-button>
         <el-button type="primary" :loading="savingGoal" @click="saveTargets">保存并返回饮食营养</el-button>
       </div>
     </el-card>
@@ -213,9 +212,16 @@ onMounted(loadProfileAndGoal)
 .back-row { margin-bottom: 8px; }
 .back-row :deep(.el-button) { padding-left: 0; }
 .effective-tip { color: #9aa0aa; font-size: 12px; margin-top: 7px; }
-.metabolism-card { margin-bottom: 20px; }
-.card-header { display: flex; justify-content: space-between; align-items: center; }
+.metabolism-card { margin-bottom: 20px; border-radius: 16px; overflow: hidden; }
+.card-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card-header :deep(.el-button) {
+  border-radius: 999px; padding: 8px 13px; color: #fff;
+  background: linear-gradient(135deg, #4f7cff, #8b5cf6);
+}
 .metabolism-form { max-width: 680px; }
+.goal-type-group { display: flex; width: 100%; }
+.goal-type-group :deep(.el-radio-button) { flex: 1; }
+.goal-type-group :deep(.el-radio-button__inner) { width: 100%; padding: 10px 16px; }
 .form-section-title {
   margin: 4px 0 18px; padding-bottom: 8px; border-bottom: 1px solid #f0f1f4;
   color: #1f2329; font-size: 15px; font-weight: 700;
@@ -231,10 +237,29 @@ onMounted(loadProfileAndGoal)
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 @media (max-width: 600px) {
   .metabolism-page { max-width: none; }
+  .metabolism-page :deep(.mm-page-header h2) { font-size: 22px; margin-bottom: 8px; }
+  .metabolism-page :deep(.mm-page-header .sub) { font-size: 12px; line-height: 1.6; }
+  .effective-tip { line-height: 1.6; }
+  .metabolism-card { border-radius: 14px; }
+  .metabolism-card :deep(.el-card__header) { padding: 14px; }
+  .metabolism-card :deep(.el-card__body) { padding: 16px 14px; }
+  .card-header { align-items: flex-start; }
+  .card-header > span { font-size: 14px; line-height: 1.6; }
+  .card-header :deep(.el-button) { padding: 7px 10px; font-size: 12px; flex-shrink: 0; }
   .metabolism-form { max-width: none; }
-  .metabolism-form :deep(.el-form-item__label) { width: 88px !important; }
-  .budget-numbers { gap: 20px; }
-  .actions { flex-direction: column-reverse; }
-  .actions .el-button { width: 100%; margin-left: 0; }
+  .metabolism-form :deep(.el-form-item) { display: block; margin-bottom: 15px; }
+  .metabolism-form :deep(.el-form-item__label) {
+    width: 100% !important; height: auto; margin-bottom: 6px;
+    text-align: left; font-size: 13px; color: #606266; line-height: 1.4;
+  }
+  .metabolism-form :deep(.el-form-item__content) { margin-left: 0 !important; }
+  .metabolism-form :deep(.el-input__inner) { font-size: 16px; }
+  .form-section-title { margin-bottom: 12px; padding: 0 0 0 9px; border: 0; border-left: 3px solid #667eea; }
+  .goal-title { margin-top: 22px; }
+  .goal-type-group :deep(.el-radio-button__inner) { padding: 10px 6px; font-size: 12px; }
+  .budget-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .budget-numbers > div { justify-content: center; }
+  .actions { flex-direction: column-reverse; position: sticky; bottom: 8px; z-index: 10; }
+  .actions .el-button { width: 100%; margin-left: 0; border-radius: 12px; box-shadow: 0 6px 18px rgba(79,124,255,.25); }
 }
 </style>
