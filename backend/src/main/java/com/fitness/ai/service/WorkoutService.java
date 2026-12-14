@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -323,6 +324,7 @@ public class WorkoutService {
                                             LocalDate weekStart, List<PlanCreateRequest.Item> items) {
         WorkoutPlan plan = createManualPlan(userId, title, goal, weekStart);
         int[] daySort = new int[8];
+        Set<Integer> usedDays = new java.util.TreeSet<>();
         for (int i = 0; i < items.size(); i++) {
             PlanCreateRequest.Item src = items.get(i);
             // 从存档复用时保留原训练日；手动创建则轮流分配
@@ -337,6 +339,18 @@ public class WorkoutService {
             it.setWeightKg(src.weightKg());
             it.setSort(daySort[dayOfWeek]++);
             itemMapper.insert(it);
+            usedDays.add(dayOfWeek);
+        }
+        // 创建计划时填写的计划名称同步写入各训练日的标题，页面顶部可直接显示
+        String planTitle = plan.getTitle() == null ? "" : plan.getTitle().trim();
+        if (!planTitle.isEmpty()) {
+            for (Integer dayOfWeek : usedDays) {
+                WorkoutDayTitle dayTitle = new WorkoutDayTitle();
+                dayTitle.setPlanId(plan.getId());
+                dayTitle.setDayOfWeek(dayOfWeek);
+                dayTitle.setTitle(planTitle);
+                dayTitleMapper.insert(dayTitle);
+            }
         }
         return plan;
     }
