@@ -2,33 +2,46 @@ package com.fitness.ai.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fitness.ai.common.Result;
+import com.fitness.ai.dto.UserDataResetRequest;
+import com.fitness.ai.entity.Notice;
 import com.fitness.ai.entity.SysRole;
 import com.fitness.ai.entity.User;
+import com.fitness.ai.entity.UserNotice;
 import com.fitness.ai.entity.UserRole;
+import com.fitness.ai.entity.WorkoutDayTitle;
 import com.fitness.ai.mapper.CheckinMapper;
 import com.fitness.ai.mapper.BodyMetricMapper;
+import com.fitness.ai.mapper.CustomFoodMapper;
+import com.fitness.ai.mapper.DietRecordMapper;
 import com.fitness.ai.mapper.KnowledgeFileMapper;
+import com.fitness.ai.mapper.NoticeMapper;
+import com.fitness.ai.mapper.NutritionGoalMapper;
 import com.fitness.ai.mapper.PlanArchiveItemMapper;
 import com.fitness.ai.mapper.PlanArchiveMapper;
 import com.fitness.ai.mapper.SysRoleMapper;
 import com.fitness.ai.mapper.UserMapper;
+import com.fitness.ai.mapper.UserNoticeMapper;
 import com.fitness.ai.mapper.UserRoleMapper;
+import com.fitness.ai.mapper.WorkoutDayTitleMapper;
 import com.fitness.ai.mapper.WorkoutItemMapper;
 import com.fitness.ai.mapper.WorkoutPlanMapper;
 import com.fitness.ai.security.RequireRole;
 import com.fitness.ai.service.SysConfigService;
 import com.fitness.ai.util.UserContext;
+import jakarta.validation.Valid;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,6 +62,12 @@ public class AdminController {
     private final KnowledgeFileMapper knowledgeFileMapper;
     private final UserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
+    private final WorkoutDayTitleMapper dayTitleMapper;
+    private final DietRecordMapper dietRecordMapper;
+    private final NutritionGoalMapper nutritionGoalMapper;
+    private final CustomFoodMapper customFoodMapper;
+    private final UserNoticeMapper userNoticeMapper;
+    private final NoticeMapper noticeMapper;
     private final SysConfigService sysConfigService;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
@@ -57,6 +76,9 @@ public class AdminController {
                            BodyMetricMapper metricMapper, PlanArchiveMapper archiveMapper,
                            PlanArchiveItemMapper archiveItemMapper, KnowledgeFileMapper knowledgeFileMapper,
                            UserRoleMapper userRoleMapper, SysRoleMapper roleMapper,
+                           WorkoutDayTitleMapper dayTitleMapper, DietRecordMapper dietRecordMapper,
+                           NutritionGoalMapper nutritionGoalMapper, CustomFoodMapper customFoodMapper,
+                           UserNoticeMapper userNoticeMapper, NoticeMapper noticeMapper,
                            SysConfigService sysConfigService) {
         this.userMapper = userMapper;
         this.checkinMapper = checkinMapper;
@@ -68,6 +90,12 @@ public class AdminController {
         this.knowledgeFileMapper = knowledgeFileMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
+        this.dayTitleMapper = dayTitleMapper;
+        this.dietRecordMapper = dietRecordMapper;
+        this.nutritionGoalMapper = nutritionGoalMapper;
+        this.customFoodMapper = customFoodMapper;
+        this.userNoticeMapper = userNoticeMapper;
+        this.noticeMapper = noticeMapper;
         this.sysConfigService = sysConfigService;
     }
 
@@ -259,30 +287,109 @@ public class AdminController {
                 throw new IllegalArgumentException("系统至少保留一名管理员");
             }
         }
-        List<Long> planIds = planMapper.selectList(new LambdaQueryWrapper<com.fitness.ai.entity.WorkoutPlan>()
-                        .select(com.fitness.ai.entity.WorkoutPlan::getId)
-                        .eq(com.fitness.ai.entity.WorkoutPlan::getUserId, userId)).stream()
-                .map(com.fitness.ai.entity.WorkoutPlan::getId).toList();
-        if (!planIds.isEmpty()) {
-            itemMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.WorkoutItem>()
-                    .in(com.fitness.ai.entity.WorkoutItem::getPlanId, planIds));
-            planMapper.deleteBatchIds(planIds);
-        }
-        List<Long> archiveIds = archiveMapper.selectList(new LambdaQueryWrapper<com.fitness.ai.entity.PlanArchive>()
-                        .select(com.fitness.ai.entity.PlanArchive::getId)
-                        .eq(com.fitness.ai.entity.PlanArchive::getUserId, userId)).stream()
-                .map(com.fitness.ai.entity.PlanArchive::getId).toList();
-        if (!archiveIds.isEmpty()) {
-            archiveItemMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.PlanArchiveItem>()
-                    .in(com.fitness.ai.entity.PlanArchiveItem::getArchiveId, archiveIds));
-            archiveMapper.deleteBatchIds(archiveIds);
-        }
+        deletePlans(userId);
+        deleteArchives(userId);
         checkinMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.Checkin>()
                 .eq(com.fitness.ai.entity.Checkin::getUserId, userId));
         metricMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.BodyMetric>()
                 .eq(com.fitness.ai.entity.BodyMetric::getUserId, userId));
+        dietRecordMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.DietRecord>()
+                .eq(com.fitness.ai.entity.DietRecord::getUserId, userId));
+        nutritionGoalMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.NutritionGoal>()
+                .eq(com.fitness.ai.entity.NutritionGoal::getUserId, userId));
+        customFoodMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.CustomFood>()
+                .eq(com.fitness.ai.entity.CustomFood::getUserId, userId));
+        deleteNotices(userId);
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, userId));
         userMapper.deleteById(userId);
         return Result.ok("用户已删除");
+    }
+
+    /** 管理员数据重置：按所选类别清理该用户的个人数据，账号、密码、角色保留 */
+    @PostMapping("/users/{userId}/reset-data")
+    @Transactional
+    public Result<Map<String, Object>> resetUserData(@PathVariable Long userId,
+                                                     @Valid @RequestBody UserDataResetRequest request) {
+        User target = userMapper.selectById(userId);
+        if (target == null) {
+            throw new IllegalArgumentException("用户不存在");
+        }
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String category : request.categories()) {
+            switch (category) {
+                case "plan" -> counts.put("plan", deletePlans(userId));
+                case "archive" -> counts.put("archive", deleteArchives(userId));
+                case "checkin" -> counts.put("checkin", checkinMapper.delete(
+                        new LambdaQueryWrapper<com.fitness.ai.entity.Checkin>()
+                                .eq(com.fitness.ai.entity.Checkin::getUserId, userId)));
+                case "metric" -> counts.put("metric", metricMapper.delete(
+                        new LambdaQueryWrapper<com.fitness.ai.entity.BodyMetric>()
+                                .eq(com.fitness.ai.entity.BodyMetric::getUserId, userId)));
+                case "diet" -> counts.put("diet", dietRecordMapper.delete(
+                        new LambdaQueryWrapper<com.fitness.ai.entity.DietRecord>()
+                                .eq(com.fitness.ai.entity.DietRecord::getUserId, userId)));
+                case "nutrition" -> counts.put("nutrition", nutritionGoalMapper.delete(
+                        new LambdaQueryWrapper<com.fitness.ai.entity.NutritionGoal>()
+                                .eq(com.fitness.ai.entity.NutritionGoal::getUserId, userId)));
+                case "customFood" -> counts.put("customFood", customFoodMapper.delete(
+                        new LambdaQueryWrapper<com.fitness.ai.entity.CustomFood>()
+                                .eq(com.fitness.ai.entity.CustomFood::getUserId, userId)));
+                case "notice" -> counts.put("notice", deleteNotices(userId));
+                default -> throw new IllegalArgumentException("未知的数据类别：" + category);
+            }
+        }
+        Map<String, Object> result = new HashMap<>();
+        result.put("userId", userId);
+        result.put("counts", counts);
+        result.put("total", counts.values().stream().mapToInt(Integer::intValue).sum());
+        return Result.ok(result);
+    }
+
+    /** 删除用户全部训练计划及其动作项、按天名称，返回删除的计划数 */
+    private int deletePlans(Long userId) {
+        List<Long> planIds = planMapper.selectList(new LambdaQueryWrapper<com.fitness.ai.entity.WorkoutPlan>()
+                        .select(com.fitness.ai.entity.WorkoutPlan::getId)
+                        .eq(com.fitness.ai.entity.WorkoutPlan::getUserId, userId)).stream()
+                .map(com.fitness.ai.entity.WorkoutPlan::getId).toList();
+        if (planIds.isEmpty()) {
+            return 0;
+        }
+        dayTitleMapper.delete(new LambdaQueryWrapper<WorkoutDayTitle>()
+                .in(WorkoutDayTitle::getPlanId, planIds));
+        itemMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.WorkoutItem>()
+                .in(com.fitness.ai.entity.WorkoutItem::getPlanId, planIds));
+        planMapper.deleteBatchIds(planIds);
+        return planIds.size();
+    }
+
+    /** 删除用户全部计划存档及明细，返回删除的存档数 */
+    private int deleteArchives(Long userId) {
+        List<Long> archiveIds = archiveMapper.selectList(new LambdaQueryWrapper<com.fitness.ai.entity.PlanArchive>()
+                        .select(com.fitness.ai.entity.PlanArchive::getId)
+                        .eq(com.fitness.ai.entity.PlanArchive::getUserId, userId)).stream()
+                .map(com.fitness.ai.entity.PlanArchive::getId).toList();
+        if (archiveIds.isEmpty()) {
+            return 0;
+        }
+        archiveItemMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.PlanArchiveItem>()
+                .in(com.fitness.ai.entity.PlanArchiveItem::getArchiveId, archiveIds));
+        archiveMapper.deleteBatchIds(archiveIds);
+        return archiveIds.size();
+    }
+
+    /** 删除用户消息接收记录以及该用户发出的通知，返回删除的接收记录数 */
+    private int deleteNotices(Long userId) {
+        List<Long> sentNoticeIds = noticeMapper.selectList(new LambdaQueryWrapper<Notice>()
+                        .select(Notice::getId)
+                        .eq(Notice::getSenderId, userId)).stream()
+                .map(Notice::getId).toList();
+        int removed = userNoticeMapper.delete(new LambdaQueryWrapper<UserNotice>()
+                .eq(UserNotice::getUserId, userId));
+        if (!sentNoticeIds.isEmpty()) {
+            removed += userNoticeMapper.delete(new LambdaQueryWrapper<UserNotice>()
+                    .in(UserNotice::getNoticeId, sentNoticeIds));
+            noticeMapper.deleteBatchIds(sentNoticeIds);
+        }
+        return removed;
     }
 }

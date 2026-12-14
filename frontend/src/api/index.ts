@@ -184,6 +184,9 @@ export const adminApi = {
   resetPassword: (userId: number, newPassword: string) =>
     request.put(`/admin/users/${userId}/reset-password`, { newPassword }),
   deleteUser: (userId: number) => request.delete(`/admin/users/${userId}`),
+  /** 按类别重置用户数据：plan/archive/checkin/metric/diet/nutrition/customFood/notice */
+  resetUserData: (userId: number, categories: string[]) =>
+    request.post(`/admin/users/${userId}/reset-data`, { categories }),
   /** AI 教练开关：管理员在知识库管理页控制，关闭后用户发消息只收到提示 */
   aiCoachStatus: () => request.get('/admin/config/ai-coach'),
   setAiCoach: (enabled: boolean) => request.put('/admin/config/ai-coach', { enabled }),

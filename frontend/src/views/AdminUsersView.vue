@@ -20,11 +20,12 @@
           </template>
         </el-table-column>
         <el-table-column v-if="!isMobile" prop="createTime" label="注册时间" width="180" />
-        <el-table-column label="操作" :width="isMobile ? 150 : 290" fixed="right">
+        <el-table-column label="操作" :width="isMobile ? 190 : 390" fixed="right">
           <template #default="{ row }">
             <el-button size="small" text type="primary" @click="openProfile(row)">查看资料</el-button>
             <el-button size="small" text :disabled="row.id === myId" @click="openEdit(row)">调整角色</el-button>
             <el-button size="small" text type="warning" @click="openReset(row)">重置密码</el-button>
+            <el-button size="small" text type="warning" @click="openDataReset(row)">数据重置</el-button>
             <el-button size="small" text type="danger" :disabled="row.id === myId" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -81,6 +82,24 @@
         <el-button type="warning" :loading="resetSaving" @click="doReset">重置</el-button>
       </template>
     </el-dialog>
+
+    <!-- 数据重置：选择要清理的数据类别 -->
+    <el-dialog v-model="dataResetVisible" title="数据重置" width="88%" style="max-width: 460px">
+      <p class="tip">
+        重置用户 <b>{{ current?.username }}</b> 的个人数据，账号、密码和角色不受影响：
+      </p>
+      <el-checkbox-group v-model="resetCategories" class="reset-cats">
+        <el-checkbox v-for="opt in resetOptions" :key="opt.value" :value="opt.value">
+          {{ opt.label }}
+        </el-checkbox>
+      </el-checkbox-group>
+      <template #footer>
+        <el-button @click="dataResetVisible = false">取消</el-button>
+        <el-button type="danger" :loading="dataResetSaving" :disabled="!resetCategories.length" @click="doDataReset">
+          重置所选数据
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -114,6 +133,20 @@ const profile = ref<any>()
 const resetVisible = ref(false)
 const resetSaving = ref(false)
 const newPassword = ref('')
+
+const dataResetVisible = ref(false)
+const dataResetSaving = ref(false)
+const resetCategories = ref<string[]>([])
+const resetOptions = [
+  { value: 'plan', label: '训练计划（含动作、每日名称）' },
+  { value: 'checkin', label: '打卡记录' },
+  { value: 'archive', label: '计划存档' },
+  { value: 'metric', label: '体测记录' },
+  { value: 'diet', label: '饮食记录' },
+  { value: 'nutrition', label: '营养目标' },
+  { value: 'customFood', label: '个人自定义食物' },
+  { value: 'notice', label: '消息通知记录' },
+]
 
 async function load() {
   loading.value = true
@@ -176,12 +209,61 @@ async function doReset() {
   }
 }
 
+function openDataReset(row: AdminUser) {
+  current.value = row
+  resetCategories.value = []
+  dataResetVisible.value = true
+}
+
+async function doDataReset() {
+  if (!resetCategories.value.length) {
+    ElMessage.warning('请至少选择一类要清理的数据')
+    return
+  }
+  const labels = resetOptions
+    .filter((o) => resetCategories.value.includes(o.value))
+    .map((o) => o.label)
+    .join('、')
+  try {
+    await ElMessageBox.confirm(
+      `确定重置用户「${current.value!.username}」的数据吗？将清理：${labels}。`,
+      '数据重置（1/2）',
+      { type: 'warning', confirmButtonText: '下一步', cancelButtonText: '取消' },
+    )
+  } catch { return }
+  try {
+    await ElMessageBox.confirm(
+      `再次确认：将永久删除用户「${current.value!.username}」所选的个人数据，不可恢复。`,
+      '数据重置（2/2）',
+      { type: 'error', confirmButtonText: '确认重置', cancelButtonText: '取消' },
+    )
+  } catch { return }
+  dataResetSaving.value = true
+  try {
+    const res: any = await adminApi.resetUserData(current.value!.id, resetCategories.value)
+    ElMessage.success(`数据已重置，共清理 ${res.data?.total ?? 0} 条记录`)
+    dataResetVisible.value = false
+    load()
+  } finally {
+    dataResetSaving.value = false
+  }
+}
+
 async function remove(row: AdminUser) {
-  await ElMessageBox.confirm(
-    `删除用户「${row.username}」？将同时删除其训练计划、打卡、体测、存档等全部个人数据，不可恢复。`,
-    '删除用户',
-    { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
-  )
+  try {
+    await ElMessageBox.confirm(
+      `确定删除用户「${row.username}」吗？将同时删除其训练计划、打卡、体测、存档、饮食、消息等全部个人数据。`,
+      '删除用户（1/2）',
+      { type: 'warning', confirmButtonText: '下一步', cancelButtonText: '取消' },
+    )
+  } catch { return }
+  try {
+    await ElMessageBox.confirm(
+      `再次确认：用户「${row.username}」及其全部个人数据将被永久删除，不可恢复。`,
+      '删除用户（2/2）',
+      { type: 'error', confirmButtonText: '确认永久删除', cancelButtonText: '取消' },
+    )
+  } catch { return }
   await adminApi.deleteUser(row.id)
   ElMessage.success('用户已删除')
   load()
@@ -193,4 +275,5 @@ onMounted(load)
 <style scoped>
 .header { display: flex; justify-content: space-between; align-items: center; }
 .tip { margin: 0 0 12px; color: #666; }
+.reset-cats { display: flex; flex-direction: column; gap: 10px; }
 </style>
