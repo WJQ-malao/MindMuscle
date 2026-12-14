@@ -57,7 +57,7 @@ public class FatigueNoticeService {
     }
 
     public FatigueResult evaluateAndNotify(Long userId, LocalDate date) {
-        WorkoutPlan plan = activePlan(userId);
+        WorkoutPlan plan = activePlan(userId, date);
         double plannedVolume = plan == null ? 0 : plannedVolume(plan, date);
         if (plannedVolume <= 0) {
             return new FatigueResult(0, "LOW", 0, 0, 0, "无训练安排", false);
@@ -89,10 +89,12 @@ public class FatigueNoticeService {
                 round1(ratio), source, alertCreated);
     }
 
-    private WorkoutPlan activePlan(Long userId) {
+    /** 只取 date 所属周的计划，其他周的计划不参与当天疲劳计算 */
+    private WorkoutPlan activePlan(Long userId, LocalDate date) {
+        LocalDate weekStart = date.with(java.time.DayOfWeek.MONDAY);
         return planMapper.selectOne(new LambdaQueryWrapper<WorkoutPlan>()
                 .eq(WorkoutPlan::getUserId, userId)
-                .eq(WorkoutPlan::getStatus, "ACTIVE")
+                .eq(WorkoutPlan::getWeekStart, weekStart)
                 .orderByDesc(WorkoutPlan::getId)
                 .last("LIMIT 1"));
     }
