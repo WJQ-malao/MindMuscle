@@ -262,6 +262,10 @@ export const workoutApi = {
   }) => request.post('/plans', data),
   updatePlan: (planId: number, data: { title: string; goal?: string }) =>
     request.put(`/plans/${planId}`, data),
+  /** 计划按天名称：{ dayOfWeek: title } */
+  dayTitles: (planId: number): Promise<any> => request.get(`/plans/${planId}/day-titles`),
+  updateDayTitle: (planId: number, dayOfWeek: number, title: string): Promise<any> =>
+    request.put(`/plans/${planId}/day-titles/${dayOfWeek}`, { title }),
   items: (planId: number) => request.get(`/plans/${planId}/items`),
   addItem: (planId: number, data: ItemPayload) => request.post(`/plans/${planId}/items`, data),
   updateItem: (itemId: number, data: ItemPayload) => request.put(`/items/${itemId}`, data),

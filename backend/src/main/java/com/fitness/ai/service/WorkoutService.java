@@ -3,10 +3,12 @@ package com.fitness.ai.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fitness.ai.dto.PlanCreateRequest;
 import com.fitness.ai.entity.Checkin;
+import com.fitness.ai.entity.WorkoutDayTitle;
 import com.fitness.ai.entity.WorkoutItem;
 import com.fitness.ai.entity.WorkoutPlan;
 import com.fitness.ai.event.CheckinCompletedEvent;
 import com.fitness.ai.mapper.CheckinMapper;
+import com.fitness.ai.mapper.WorkoutDayTitleMapper;
 import com.fitness.ai.mapper.WorkoutItemMapper;
 import com.fitness.ai.mapper.WorkoutPlanMapper;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,13 +28,16 @@ public class WorkoutService {
     private final WorkoutPlanMapper planMapper;
     private final WorkoutItemMapper itemMapper;
     private final CheckinMapper checkinMapper;
+    private final WorkoutDayTitleMapper dayTitleMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     public WorkoutService(WorkoutPlanMapper planMapper, WorkoutItemMapper itemMapper,
-                          CheckinMapper checkinMapper, ApplicationEventPublisher eventPublisher) {
+                          CheckinMapper checkinMapper, WorkoutDayTitleMapper dayTitleMapper,
+                          ApplicationEventPublisher eventPublisher) {
         this.planMapper = planMapper;
         this.itemMapper = itemMapper;
         this.checkinMapper = checkinMapper;
+        this.dayTitleMapper = dayTitleMapper;
         this.eventPublisher = eventPublisher;
     }
 
@@ -89,6 +94,45 @@ public class WorkoutService {
         plan.setGoal(normalizedGoal);
         planMapper.updateById(plan);
         return plan;
+    }
+
+    /** 计划的按天名称：{dayOfWeek: title} */
+    public Map<Integer, String> listDayTitles(Long userId, Long planId) {
+        requireOwnedPlan(userId, planId);
+        Map<Integer, String> titles = new LinkedHashMap<>();
+        dayTitleMapper.selectList(new LambdaQueryWrapper<WorkoutDayTitle>()
+                        .eq(WorkoutDayTitle::getPlanId, planId)
+                        .orderByAsc(WorkoutDayTitle::getDayOfWeek))
+                .forEach(t -> titles.put(t.getDayOfWeek(), t.getTitle()));
+        return titles;
+    }
+
+    /** 设置某一天的名称，留空则删除该天名称（前端回退显示当天日期） */
+    @Transactional
+    public Map<Integer, String> updateDayTitle(Long userId, Long planId, int dayOfWeek, String title) {
+        requireOwnedPlan(userId, planId);
+        if (dayOfWeek < 1 || dayOfWeek > 7) {
+            throw new IllegalArgumentException("训练日必须在 1-7 之间");
+        }
+        WorkoutDayTitle existing = dayTitleMapper.selectOne(new LambdaQueryWrapper<WorkoutDayTitle>()
+                .eq(WorkoutDayTitle::getPlanId, planId)
+                .eq(WorkoutDayTitle::getDayOfWeek, dayOfWeek));
+        String clean = title == null ? "" : title.trim();
+        if (clean.isEmpty()) {
+            if (existing != null) {
+                dayTitleMapper.deleteById(existing.getId());
+            }
+        } else if (existing != null) {
+            existing.setTitle(clean);
+            dayTitleMapper.updateById(existing);
+        } else {
+            WorkoutDayTitle created = new WorkoutDayTitle();
+            created.setPlanId(planId);
+            created.setDayOfWeek(dayOfWeek);
+            created.setTitle(clean);
+            dayTitleMapper.insert(created);
+        }
+        return listDayTitles(userId, planId);
     }
 
     /** 规则模板生成训练计划：具体动作编排由确定性规则完成，

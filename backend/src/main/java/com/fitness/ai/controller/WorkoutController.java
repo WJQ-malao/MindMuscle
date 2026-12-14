@@ -2,6 +2,7 @@ package com.fitness.ai.controller;
 
 import com.fitness.ai.common.Result;
 import com.fitness.ai.dto.CheckinRequest;
+import com.fitness.ai.dto.DayTitleRequest;
 import com.fitness.ai.dto.FatigueResult;
 import com.fitness.ai.dto.ItemUpsertRequest;
 import com.fitness.ai.dto.PlanCreateRequest;
@@ -62,6 +63,18 @@ public class WorkoutController {
     @GetMapping("/plans/{planId}/items")
     public Result<List<WorkoutItem>> items(@PathVariable Long planId) {
         return Result.ok(workoutService.listItemsChecked(UserContext.getUserId(), planId));
+    }
+
+    @GetMapping("/plans/{planId}/day-titles")
+    public Result<Map<Integer, String>> dayTitles(@PathVariable Long planId) {
+        return Result.ok(workoutService.listDayTitles(UserContext.getUserId(), planId));
+    }
+
+    @PutMapping("/plans/{planId}/day-titles/{dayOfWeek}")
+    public Result<Map<Integer, String>> updateDayTitle(@PathVariable Long planId, @PathVariable Integer dayOfWeek,
+                                                       @Valid @RequestBody DayTitleRequest request) {
+        return Result.ok(workoutService.updateDayTitle(
+                UserContext.getUserId(), planId, dayOfWeek, request.title()));
     }
 
     @PostMapping("/plans/{planId}/items")

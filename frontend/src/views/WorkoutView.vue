@@ -4,7 +4,7 @@
       <div class="hero-overline">TRAINING OVERVIEW</div>
       <div class="hero-main">
         <div>
-          <h2>{{ currentPlan ? currentDayText : '本周训练计划' }}</h2>
+          <h2>{{ currentPlan ? (currentDayTitle || currentDayText) : '本周训练计划' }}</h2>
           <p>{{ currentPlan ? (currentPlan.goal || '科学训练') : '制定每周训练安排，完成一组点亮一格' }}</p>
           <button v-if="currentPlan" type="button" class="plan-info-btn" @click="openPlanInfo">编辑计划信息</button>
         </div>
@@ -96,7 +96,7 @@
 
     <el-dialog v-model="planInfoVisible" title="编辑计划信息" width="440px">
       <el-form label-width="90px">
-        <el-form-item label="计划名称"><el-input v-model="planInfoForm.title" maxlength="200" placeholder="留空则显示当天日期" clearable /></el-form-item>
+        <el-form-item label="计划名称"><el-input v-model="planInfoForm.dayTitle" maxlength="100" placeholder="留空则显示当天日期" clearable /></el-form-item>
         <el-form-item label="训练目标">
           <el-select v-model="planInfoForm.goal" style="width:100%" clearable placeholder="默认：保持">
             <el-option v-for="g in ['增肌','减脂','塑形','力量','耐力','保持']" :key="g" :value="g" :label="g" />
@@ -205,6 +205,8 @@ const currentWeekRange = computed(() => weekRangeText(fmtISO(weekDates.value[0])
 const isCurrentWeek = computed(() => fmtISO(weekDates.value[0]) === fmtISO(mondayOf(new Date())))
 const currentTabDate = computed(() => weekDates.value[Number(day.value) - 1])
 const currentDayText = computed(() => `${fmtMD(currentTabDate.value)} ${dayNames[Number(day.value)]}`)
+const dayTitles = ref<Record<string, string>>({})
+const currentDayTitle = computed(() => dayTitles.value[String(day.value)] || '')
 /** 是否正在查看今天（只有今天可以打卡/撤销） */
 const isViewingToday = computed(() => fmtISO(currentTabDate.value) === todayISO)
 const isTabToday = (idx: number) => fmtISO(weekDates.value[idx]) === todayISO
@@ -235,7 +237,7 @@ const basket = ref<BasketItem[]>([])
 const newPlanForm = reactive({ title: '', goal: '增肌', daysPerWeek: 4 })
 const planInfoVisible = ref(false)
 const planInfoSaving = ref(false)
-const planInfoForm = reactive({ title: '', goal: '增肌' })
+const planInfoForm = reactive({ dayTitle: '', goal: '增肌' })
 
 const checkinVisible = ref(false)
 const checkinSaving = ref(false)
@@ -265,7 +267,10 @@ async function load() {
     const active = res.data.find((p: WorkoutPlan) => p.status === 'ACTIVE')
     currentPlanId.value = active?.id
     if (active) await loadItems()
-    else items.value = []
+    else {
+      items.value = []
+      dayTitles.value = {}
+    }
     await loadFatigue()
   } finally {
     loading.value = false
@@ -279,6 +284,8 @@ async function loadItems() {
   }
   const res: any = await workoutApi.items(currentPlanId.value)
   items.value = res.data
+  const titles: any = await workoutApi.dayTitles(currentPlanId.value)
+  dayTitles.value = titles.data ?? {}
   await loadChecked()
 }
 
@@ -394,7 +401,7 @@ async function onPickerApply(diff: ApplyDiff) {
 
 function openPlanInfo() {
   if (!currentPlan.value) return
-  planInfoForm.title = currentPlan.value.title
+  planInfoForm.dayTitle = dayTitles.value[String(day.value)] || ''
   planInfoForm.goal = currentPlan.value.goal || ''
   planInfoVisible.value = true
 }
@@ -402,7 +409,10 @@ function openPlanInfo() {
 async function savePlanInfo() {
   planInfoSaving.value = true
   try {
-    await workoutApi.updatePlan(currentPlanId.value!, planInfoForm)
+    await Promise.all([
+      workoutApi.updatePlan(currentPlanId.value!, { title: currentPlan.value!.title, goal: planInfoForm.goal }),
+      workoutApi.updateDayTitle(currentPlanId.value!, Number(day.value), planInfoForm.dayTitle),
+    ])
     planInfoVisible.value = false
     ElMessage.success('计划信息已更新')
     await load()
