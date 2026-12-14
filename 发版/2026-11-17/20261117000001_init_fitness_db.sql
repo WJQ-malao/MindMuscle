@@ -67,3 +67,9 @@ CREATE TABLE IF NOT EXISTS knowledge_file (
     chunk_count INT          NOT NULL DEFAULT 0 COMMENT '切片数量',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- 首次部署的默认管理员；RBAC 升级脚本会按 ADMIN 角色补充角色关联。
+-- 默认密码为 123456，公网部署后应立即修改；重复执行不会重置已有账号密码。
+INSERT INTO sys_user (username, password, nickname, role)
+VALUES ('admin', '$2a$10$osyHtFbXqzm6MW8657iu3uU1B0vlfbGDsqAvf8w2Rq0td1SzumlZK', '系统管理员', 'ADMIN')
+ON DUPLICATE KEY UPDATE username = VALUES(username);

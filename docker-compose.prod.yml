@@ -21,6 +21,7 @@ services:
     image: mysql:8.4
     container_name: fitness-mysql
     environment:
+      MYSQL_DATABASE: fitness_db
       MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 或环境中设置 MYSQL_PASSWORD}
       TZ: Asia/Shanghai
     # 仅容器网络内部访问，不映射到宿主机，减小暴露面（调试时可临时打开）
@@ -104,9 +105,8 @@ services:
     build: ./frontend
     container_name: fitness-frontend
     ports:
-      # 对外入口：http://域名:8000 或 http://服务器IP:8000
-      # 用 8000 非常用端口规避大陆 80/443 的备案检测（试用ECS无法备案接入）
-      - "8000:80"
+      # 对外入口：http://域名 或 http://服务器IP
+      - "80:80"
     depends_on:
       - backend
     restart: unless-stopped
