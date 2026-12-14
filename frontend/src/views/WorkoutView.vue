@@ -4,7 +4,7 @@
       <div class="hero-overline">TRAINING OVERVIEW</div>
       <div class="hero-main">
         <div>
-          <h2>{{ currentPlan ? (currentPlan.title?.trim() || currentDayText) : '本周训练计划' }}</h2>
+          <h2>{{ currentPlan ? currentDayText : '本周训练计划' }}</h2>
           <p>{{ currentPlan ? (currentPlan.goal || '科学训练') : '制定每周训练安排，完成一组点亮一格' }}</p>
           <button v-if="currentPlan" type="button" class="plan-info-btn" @click="openPlanInfo">编辑计划信息</button>
         </div>
