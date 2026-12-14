@@ -289,13 +289,16 @@ public class WorkoutService {
 
     // ============ 手动编辑（Keep 式） ============
 
-    /** 手动创建空计划（来源 MANUAL），绑定当前周，旧的进行中计划自动归档 */
+    /** 手动创建空计划（来源 MANUAL），绑定到目标周（默认当前周），同一周旧的进行中计划自动归档 */
     @Transactional
-    public WorkoutPlan createManualPlan(Long userId, String title, String goal) {
+    public WorkoutPlan createManualPlan(Long userId, String title, String goal, LocalDate weekStart) {
         archiveExpiredPlans(userId);
+        LocalDate targetWeek = (weekStart == null ? currentWeekMonday() : weekStart)
+                .with(java.time.DayOfWeek.MONDAY);
         List<WorkoutPlan> activePlans = planMapper.selectList(new LambdaQueryWrapper<WorkoutPlan>()
                 .eq(WorkoutPlan::getUserId, userId)
-                .eq(WorkoutPlan::getStatus, "ACTIVE"));
+                .eq(WorkoutPlan::getStatus, "ACTIVE")
+                .eq(WorkoutPlan::getWeekStart, targetWeek));
         for (WorkoutPlan old : activePlans) {
             old.setStatus("ARCHIVED");
             planMapper.updateById(old);
@@ -306,7 +309,7 @@ public class WorkoutService {
         plan.setGoal(goal);
         plan.setStatus("ACTIVE");
         plan.setSource("MANUAL");
-        plan.setWeekStart(currentWeekMonday());
+        plan.setWeekStart(targetWeek);
         planMapper.insert(plan);
         return plan;
     }
@@ -317,8 +320,8 @@ public class WorkoutService {
      */
     @Transactional
     public WorkoutPlan createPlanFromBasket(Long userId, String title, String goal, int daysPerWeek,
-                                            List<PlanCreateRequest.Item> items) {
-        WorkoutPlan plan = createManualPlan(userId, title, goal);
+                                            LocalDate weekStart, List<PlanCreateRequest.Item> items) {
+        WorkoutPlan plan = createManualPlan(userId, title, goal, weekStart);
         int[] daySort = new int[8];
         for (int i = 0; i < items.size(); i++) {
             PlanCreateRequest.Item src = items.get(i);

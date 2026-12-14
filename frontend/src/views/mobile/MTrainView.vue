@@ -190,13 +190,12 @@ function selectDay(value: number) {
   loadFatigue()
 }
 
-/** 选择日期：展示该日期所在的一周，并停留在选中的那一天 */
-function onDatePicked(val: string) {
+/** 选择日期：展示该日期所在的一周，并加载该周对应的计划 */
+async function onDatePicked(val: string) {
   if (!val) return
   const d = new Date(`${val}T00:00:00`)
   day.value = String(d.getDay() || 7)
-  loadChecked()
-  loadFatigue()
+  await load()
   loadMarkedDates(val)
 }
 
@@ -237,7 +236,9 @@ const trainingDays = computed(() => new Set(items.value.map((item) => item.dayOf
 
 async function load() {
   const p: any = await workoutApi.plans()
-  activePlan.value = p.data.find((x: WorkoutPlan) => x.status === 'ACTIVE')
+  const weekStart = fmtISO(weekDates.value[0])
+  const weekPlans = p.data.filter((x: WorkoutPlan) => x.weekStart === weekStart)
+  activePlan.value = weekPlans.find((x: WorkoutPlan) => x.status === 'ACTIVE') ?? weekPlans[0]
   if (activePlan.value) {
     const it: any = await workoutApi.items(activePlan.value.id)
     items.value = it.data
@@ -247,6 +248,7 @@ async function load() {
     items.value = []
     dayTitles.value = {}
   }
+  await loadChecked()
   await loadFatigue()
 }
 
@@ -340,10 +342,11 @@ async function savePlan() {
   }
   planSaving.value = true
   try {
-    const res: any = await workoutApi.createPlan({
+    await workoutApi.createPlan({
       title: newPlanForm.title,
       goal: newPlanForm.goal,
       daysPerWeek: newPlanForm.daysPerWeek,
+      weekStart: fmtISO(weekDates.value[0]),
       items: basket.value.map((b) => ({
         exerciseName: b.name, muscleGroup: b.muscleGroup,
         sets: b.sets, reps: b.reps, weightKg: b.weightKg ?? null,
@@ -353,9 +356,7 @@ async function savePlan() {
     ElMessage.success('计划已创建，动作已分配到各训练日，点「编辑」可微调')
     newPlanVisible.value = false
     await load()
-    const it: any = await workoutApi.items(res.data.id)
-    activePlan.value = res.data
-    items.value = it.data
+    loadMarkedDates(pickedDate.value)
   } finally {
     planSaving.value = false
   }

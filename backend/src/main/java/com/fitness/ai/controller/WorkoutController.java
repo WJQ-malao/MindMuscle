@@ -57,7 +57,7 @@ public class WorkoutController {
     public Result<WorkoutPlan> createPlan(@Valid @RequestBody PlanCreateRequest request) {
         return Result.ok(workoutService.createPlanFromBasket(
                 UserContext.getUserId(), request.title(), request.goal(),
-                request.daysPerWeek(), request.items()));
+                request.daysPerWeek(), request.weekStart(), request.items()));
     }
 
     @GetMapping("/plans/{planId}/items")

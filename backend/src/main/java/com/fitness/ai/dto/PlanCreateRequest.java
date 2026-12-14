@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public record PlanCreateRequest(
@@ -23,6 +24,9 @@ public record PlanCreateRequest(
         @Min(value = 1, message = "每周训练天数必须在 1-7 之间")
         @Max(value = 7, message = "每周训练天数必须在 1-7 之间")
         Integer daysPerWeek,
+
+        /** 计划所属周的任意一天（不传默认当前周） */
+        LocalDate weekStart,
 
         /** 已选动作清单 */
         @NotNull(message = "请至少选择一个动作")

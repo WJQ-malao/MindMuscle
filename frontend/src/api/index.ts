@@ -258,6 +258,8 @@ export const workoutApi = {
     title: string
     goal: string
     daysPerWeek: number
+    /** 计划所属周（任意一天，后端规范到周一），不传默认当前周 */
+    weekStart?: string
     items: PlanItemPayload[]
   }) => request.post('/plans', data),
   updatePlan: (planId: number, data: { title: string; goal?: string }) =>

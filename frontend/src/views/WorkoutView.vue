@@ -263,13 +263,16 @@ async function load() {
   try {
     const res: any = await workoutApi.plans()
     plans.value = res.data
-    // 一天一计划：只认 ACTIVE 计划；无则视为"还没有计划"
-    const active = res.data.find((p: WorkoutPlan) => p.status === 'ACTIVE')
-    currentPlanId.value = active?.id
-    if (active) await loadItems()
+    // 按查看周匹配计划（优先 ACTIVE），其他周的计划不串到当前周
+    const weekStart = fmtISO(weekDates.value[0])
+    const weekPlans = res.data.filter((p: WorkoutPlan) => p.weekStart === weekStart)
+    const target = weekPlans.find((p: WorkoutPlan) => p.status === 'ACTIVE') ?? weekPlans[0]
+    currentPlanId.value = target?.id
+    if (target) await loadItems()
     else {
       items.value = []
       dayTitles.value = {}
+      checkedToday.value = {}
     }
     await loadFatigue()
   } finally {
@@ -314,13 +317,12 @@ async function loadChecked() {
   checkedToday.value = res.data ?? {}
 }
 
-/** 选择日期：展示该日期所在的一周，并停留在选中的那一天 */
-function onDatePicked(val: string) {
+/** 选择日期：展示该日期所在的一周，并加载该周对应的计划 */
+async function onDatePicked(val: string) {
   if (!val) return
   const d = new Date(`${val}T00:00:00`)
   day.value = String(d.getDay() || 7)
-  loadChecked()
-  loadFatigue()
+  await load()
   loadMarkedDates(val)
 }
 
@@ -432,6 +434,7 @@ async function savePlan() {
       title: newPlanForm.title,
       goal: newPlanForm.goal,
       daysPerWeek: newPlanForm.daysPerWeek,
+      weekStart: fmtISO(weekDates.value[0]),
       items: basket.value.map((b) => ({
         exerciseName: b.name, muscleGroup: b.muscleGroup,
         sets: b.sets, reps: b.reps, weightKg: b.weightKg ?? null,
