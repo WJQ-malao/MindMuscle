@@ -233,12 +233,7 @@ function weekRangeText(ws: string) {
 }
 /** 当前查看那天是否有训练动作（决定头部按钮显示 编辑计划 还是 添加动作） */
 const currentDayHasItems = computed(() => itemsByDay(Number(day.value)).length > 0)
-/** 本周训练日：只统计当前选中周的计划，查看其他周时不重复计入 */
-const trainingDays = computed(() => {
-  const plan = activePlan.value
-  if (!plan || (plan.weekStart && plan.weekStart !== fmtISO(weekDates.value[0]))) return 0
-  return new Set(items.value.map((item) => item.dayOfWeek)).size
-})
+const trainingDays = computed(() => new Set(items.value.map((item) => item.dayOfWeek)).size)
 
 async function load() {
   const p: any = await workoutApi.plans()

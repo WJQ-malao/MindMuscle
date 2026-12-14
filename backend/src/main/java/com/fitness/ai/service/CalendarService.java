@@ -36,10 +36,7 @@ public class CalendarService {
 
     private List<LocalDate> trainingDates(Long userId, LocalDate start, LocalDate end) {
         List<WorkoutPlan> plans = planMapper.selectList(new LambdaQueryWrapper<WorkoutPlan>()
-                .eq(WorkoutPlan::getUserId, userId)
-                .isNotNull(WorkoutPlan::getWeekStart)
-                .ge(WorkoutPlan::getWeekStart, start.minusDays(6))
-                .le(WorkoutPlan::getWeekStart, end));
+                .eq(WorkoutPlan::getUserId, userId));
         if (plans.isEmpty()) {
             return List.of();
         }
@@ -50,10 +47,24 @@ public class CalendarService {
 
         Set<LocalDate> dates = new TreeSet<>();
         for (WorkoutPlan plan : plans) {
-            for (WorkoutItem item : itemsByPlan.getOrDefault(plan.getId(), List.of())) {
-                LocalDate date = plan.getWeekStart().plusDays(item.getDayOfWeek() - 1L);
-                if (!date.isBefore(start) && !date.isAfter(end)) {
-                    dates.add(date);
+            List<WorkoutItem> items = itemsByPlan.getOrDefault(plan.getId(), List.of());
+            if (plan.getWeekStart() != null) {
+                for (WorkoutItem item : items) {
+                    LocalDate date = plan.getWeekStart().plusDays(item.getDayOfWeek() - 1L);
+                    if (!date.isBefore(start) && !date.isAfter(end)) {
+                        dates.add(date);
+                    }
+                }
+            }
+            // 进行中的计划在各周按星期几展示，日历也同步标注对应星期
+            if ("ACTIVE".equals(plan.getStatus())) {
+                Set<Integer> trainingWeekdays = items.stream()
+                        .map(WorkoutItem::getDayOfWeek)
+                        .collect(Collectors.toSet());
+                for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+                    if (trainingWeekdays.contains(date.getDayOfWeek().getValue())) {
+                        dates.add(date);
+                    }
                 }
             }
         }
