@@ -18,21 +18,37 @@
           <span>记录日期</span>
           <el-date-picker v-model="recordDate" type="date" value-format="YYYY-MM-DD"
                           :clearable="false" :disabled-date="disableFuture" style="width: 160px"
-                          :cell-class-name="cellClassName" @panel-change="onPanelChange" />
+                          :cell-class-name="cellClassName" @panel-change="onPanelChange"
+                          @change="loadTodayRecords" />
         </div>
         <div class="setting-item">
           <span>餐次</span>
-          <el-radio-group v-model="mealType">
-            <el-radio-button v-for="m in mealOptions" :key="m.value" :value="m.value">
+          <div class="meal-tabs">
+            <button v-for="m in mealOptions" :key="m.value" type="button"
+                    :class="{ active: mealType === m.value }" @pointerup="selectMeal(m.value)"
+                    @keyup.enter="selectMeal(m.value)">
               {{ m.label }}
-            </el-radio-button>
-          </el-radio-group>
+            </button>
+          </div>
         </div>
       </div>
     </el-card>
 
+    <el-card v-if="visibleTodayRecords.length" shadow="never" class="today-records-card">
+      <div class="today-records-title">当日已记录 <span>{{ visibleTodayRecords.length }} 项</span></div>
+      <div v-for="record in visibleTodayRecords" :key="record.id" class="today-record-item">
+        <span>{{ mealLabel(record.mealType) }} · {{ record.foodName }} · {{ record.amountGrams }}g</span>
+        <span>{{ record.calories }} kcal</span>
+      </div>
+    </el-card>
+    <el-card v-else shadow="never" class="today-records-card">
+      <div class="today-records-title">当日已记录 <span>0 项</span></div>
+      <div class="today-records-empty">当前餐次暂无饮食记录</div>
+    </el-card>
+
     <div class="picker-grid">
       <aside class="category-panel">
+        <button class="custom-food-add" @click="customVisible = true">＋ 新增</button>
         <div v-for="c in categories" :key="c" class="category-item"
              :class="{ active: category === c }" @click="category = c">
           <span class="category-icon">{{ categoryIcon(c) }}</span>
@@ -41,9 +57,17 @@
       </aside>
 
       <section class="food-panel">
-        <el-input v-model="keyword" placeholder="搜索食物名称" clearable size="large">
-          <template #prefix><el-icon><Search /></el-icon></template>
-        </el-input>
+        <div class="food-search-row">
+          <el-input v-model="keyword" placeholder="搜索食物名称" clearable size="large">
+            <template #prefix><el-icon><Search /></el-icon></template>
+          </el-input>
+          <el-button type="primary" plain size="large" class="recognize-btn"
+                     :loading="recognizing" @click="imageInput?.click()">
+            拍照/上传识别
+          </el-button>
+          <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp"
+                 class="image-input" @change="onImageSelected" />
+        </div>
 
         <div v-loading="loading" class="food-grid">
           <div v-for="f in filteredFoods" :key="f.id" class="food-card">
@@ -115,6 +139,64 @@
       </aside>
     </div>
 
+    <el-dialog v-model="customVisible" title="新增个人自定义食物" width="480px"
+               class="custom-food-dialog" append-to-body>
+      <el-form label-width="110px">
+        <el-form-item label="食物名称" required>
+          <el-input v-model="customForm.name" maxlength="150" placeholder="例如：自制燕麦杯" />
+        </el-form-item>
+        <el-form-item label="热量(kcal/100g)" required>
+          <el-input-number v-model="customForm.caloriesPer100g" :min="0" :max="2000" :precision="1" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="蛋白质(g)" required>
+          <el-input-number v-model="customForm.proteinPer100g" :min="0" :max="100" :precision="1" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="碳水(g)" required>
+          <el-input-number v-model="customForm.carbsPer100g" :min="0" :max="100" :precision="1" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="脂肪(g)" required>
+          <el-input-number v-model="customForm.fatPer100g" :min="0" :max="100" :precision="1" style="width:100%" />
+        </el-form-item>
+      </el-form>
+      <div class="custom-tip">仅你自己可见，可在“自定义”分类中重复使用。</div>
+      <template #footer>
+        <el-button @click="customVisible = false">取消</el-button>
+        <el-button type="primary" :loading="customSaving" @click="createCustomFood">保存到个人食物库</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="recognitionVisible" title="AI 食物识别" width="620px"
+               class="recognition-dialog" append-to-body @close="clearRecognition">
+      <img v-if="previewUrl" :src="previewUrl" class="recognition-preview" alt="待识别食物" />
+      <div class="recognition-tip">识别与份量均为 AI 估算，请确认后再加入；未匹配食物只保存到本次饮食，不进入个人食物库。</div>
+      <div v-for="(item, index) in recognitionFoods" :key="index" class="recognition-item">
+        <div class="recognition-item-head">
+          <div>
+            <b>{{ item.recognizedName }}</b>
+            <span class="confidence">置信度 {{ Math.round(item.confidence * 100) }}%</span>
+          </div>
+          <el-tag v-if="item.matchedFood" type="success">已匹配：{{ item.matchedFood.name }}</el-tag>
+          <el-tag v-else type="warning">食物库暂无匹配</el-tag>
+        </div>
+        <div class="recognition-controls">
+          <span>估计重量</span>
+          <el-input-number v-model="item.estimatedGrams" :min="1" :max="2000" :precision="0" size="small" />
+          <span>g</span>
+        </div>
+        <div v-if="item.matchedFood" class="recognition-nutrition">
+          每100g：{{ item.matchedFood.caloriesPer100g }} kcal · 蛋白 {{ item.matchedFood.proteinPer100g }}g
+          · 碳水 {{ item.matchedFood.carbsPer100g }}g · 脂肪 {{ item.matchedFood.fatPer100g }}g
+        </div>
+        <div v-else class="recognition-nutrition">
+          AI 估算每100g：{{ item.caloriesPer100g ?? '未知' }} kcal · 蛋白 {{ item.proteinPer100g ?? '未知' }}g
+          · 碳水 {{ item.carbsPer100g ?? '未知' }}g · 脂肪 {{ item.fatPer100g ?? '未知' }}g
+        </div>
+        <div class="recognition-note">{{ item.note }}</div>
+        <el-button type="primary" size="small" @click="addRecognizedFood(item)">确认并加入已选</el-button>
+      </div>
+      <el-empty v-if="!recognitionFoods.length" :image-size="60" description="没有识别出食物，请换一张清晰图片" />
+    </el-dialog>
+
     <el-dialog v-model="configVisible" :title="`添加「${configFood?.name ?? ''}」`"
                width="380px" append-to-body>
       <div v-if="configFood" class="config-body">
@@ -146,7 +228,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import { dietApi, foodApi, type FoodItem } from '../api'
+import { dietApi, foodApi, type DietRecord, type FoodItem, type FoodRecognitionItem } from '../api'
 import { useDateMarks } from '../utils/useDateMarks'
 
 interface BasketFood {
@@ -161,6 +243,7 @@ const isMobile = route.path.startsWith('/m')
 const returnPath = isMobile ? '/m/nutrition' : '/nutrition'
 
 const mealOptions = [
+  { value: 'ALL', label: '全部' },
   { value: 'BREAKFAST', label: '早餐' },
   { value: 'LUNCH', label: '午餐' },
   { value: 'DINNER', label: '晚餐' },
@@ -168,6 +251,7 @@ const mealOptions = [
 ]
 
 const categoryStyles: Record<string, { icon: string; color: string }> = {
+  自定义: { icon: '✏️', color: '#8b7cf6' },
   主食: { icon: '🍚', color: '#f0a020' },
   蛋白质: { icon: '🍗', color: '#e56b6f' },
   蔬菜: { icon: '🥦', color: '#49a96b' },
@@ -192,7 +276,9 @@ function localDate(): string {
 const today = localDate()
 const recordDate = ref(typeof route.query.date === 'string' ? route.query.date : today)
 const { loadMonth: loadMarkedDates, cellClassName, onPanelChange } = useDateMarks('diet')
-const mealType = ref('BREAKFAST')
+const mealType = ref('ALL')
+const recordMealType = ref('BREAKFAST')
+const todayRecords = ref<DietRecord[]>([])
 const keyword = ref('')
 const category = ref('全部')
 const foods = ref<FoodItem[]>([])
@@ -202,6 +288,20 @@ const basket = ref<BasketFood[]>([])
 const configVisible = ref(false)
 const configFood = ref<FoodItem>()
 const configGrams = ref(100)
+const imageInput = ref<HTMLInputElement>()
+const recognizing = ref(false)
+const recognitionVisible = ref(false)
+const recognitionFoods = ref<FoodRecognitionItem[]>([])
+const previewUrl = ref('')
+const customVisible = ref(false)
+const customSaving = ref(false)
+const customForm = ref({
+  name: '',
+  caloriesPer100g: 0,
+  proteinPer100g: 0,
+  carbsPer100g: 0,
+  fatPer100g: 0,
+})
 
 const categories = computed(() => {
   const values = Array.from(new Set(foods.value.map((f) => f.category)))
@@ -210,12 +310,17 @@ const categories = computed(() => {
     const bi = categoryOrder.indexOf(b)
     return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi)
   })
-  return ['全部', ...values]
+  return ['全部', '自定义', ...values.filter((c) => c !== '自定义')]
 })
 const filteredFoods = computed(() =>
   foods.value.filter((f) =>
     (category.value === '全部' || f.category === category.value)
     && (!keyword.value || f.name.includes(keyword.value.trim()))),
+)
+const visibleTodayRecords = computed(() =>
+  mealType.value === 'ALL'
+    ? todayRecords.value
+    : todayRecords.value.filter((record) => record.mealType === mealType.value),
 )
 const configCalories = computed(() =>
   configFood.value ? round1(configFood.value.caloriesPer100g * configGrams.value / 100) : 0,
@@ -299,6 +404,20 @@ function goBack() {
   router.push({ path: returnPath, query: { date: recordDate.value } })
 }
 
+function selectMeal(value: string) {
+  mealType.value = value
+  if (value !== 'ALL') recordMealType.value = value
+}
+
+function mealLabel(value: string): string {
+  return mealOptions.find((item) => item.value === value)?.label ?? value
+}
+
+async function loadTodayRecords() {
+  const res: any = await dietApi.list(recordDate.value)
+  todayRecords.value = res.data ?? []
+}
+
 async function loadFoods() {
   loading.value = true
   try {
@@ -307,6 +426,97 @@ async function loadFoods() {
   } finally {
     loading.value = false
   }
+}
+
+async function onImageSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.warning('原始图片不能超过 20MB')
+    input.value = ''
+    return
+  }
+  recognizing.value = true
+  try {
+    const compressed = await compressImage(file)
+    previewUrl.value = URL.createObjectURL(compressed)
+    const res: any = await foodApi.recognize(compressed)
+    recognitionFoods.value = res.data?.foods ?? []
+    recognitionVisible.value = true
+  } catch (e) {
+    console.error(e)
+  } finally {
+    recognizing.value = false
+    input.value = ''
+  }
+}
+
+async function compressImage(file: File): Promise<File> {
+  const source = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('当前浏览器不支持图片压缩')
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+    if (!blob) throw new Error('图片压缩失败')
+    return new File([blob], 'food.jpg', { type: 'image/jpeg' })
+  } finally {
+    URL.revokeObjectURL(source)
+  }
+}
+
+function addRecognizedFood(item: FoodRecognitionItem) {
+  const food: FoodItem = item.matchedFood ?? {
+    id: 0,
+    name: item.recognizedName,
+    category: '自定义',
+    icon: '🍽️',
+    caloriesPer100g: item.caloriesPer100g ?? 0,
+    proteinPer100g: item.proteinPer100g ?? 0,
+    carbsPer100g: item.carbsPer100g ?? 0,
+    fatPer100g: item.fatPer100g ?? 0,
+    dataSource: 'AI 一次性估算',
+    custom: true,
+  }
+  basket.value.push({
+    uid: Date.now() + Math.random(),
+    food,
+    grams: Math.round(item.estimatedGrams),
+  })
+  recognitionVisible.value = false
+  ElMessage.success('已加入已选食物，保存后才会写入饮食记录')
+}
+
+async function createCustomFood() {
+  if (!customForm.value.name.trim()) {
+    ElMessage.warning('请输入食物名称')
+    return
+  }
+  customSaving.value = true
+  try {
+    const res: any = await foodApi.createCustom(customForm.value)
+    foods.value.unshift(res.data)
+    category.value = '自定义'
+    customVisible.value = false
+    customForm.value.name = ''
+    ElMessage.success('已保存到个人食物库')
+  } finally {
+    customSaving.value = false
+  }
+}
+
+function clearRecognition() {
+  recognitionFoods.value = []
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value = ''
 }
 
 async function saveAll() {
@@ -319,8 +529,17 @@ async function saveAll() {
     for (const item of basket.value) {
       await dietApi.add({
         recordDate: recordDate.value,
-        mealType: mealType.value,
-        foodId: item.food.id,
+        mealType: recordMealType.value,
+        foodId: item.food.custom ? (item.food.id || null) : item.food.id,
+        custom: item.food.custom === true,
+        customFood: item.food.custom && !item.food.id ? {
+          name: item.food.name,
+          icon: item.food.icon,
+          caloriesPer100g: item.food.caloriesPer100g,
+          proteinPer100g: item.food.proteinPer100g,
+          carbsPer100g: item.food.carbsPer100g,
+          fatPer100g: item.food.fatPer100g,
+        } : null,
         amountGrams: item.grams,
       })
     }
@@ -332,7 +551,7 @@ async function saveAll() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadFoods(), loadMarkedDates(recordDate.value)])
+  await Promise.all([loadFoods(), loadMarkedDates(recordDate.value), loadTodayRecords()])
 })
 </script>
 
@@ -341,9 +560,25 @@ onMounted(async () => {
 .back-row { margin-bottom: 8px; }
 .back-row :deep(.el-button) { padding-left: 0; }
 .setting-card { margin-bottom: 14px; }
+.today-records-card { margin-bottom: 14px; }
+.today-records-title { font-weight: 700; margin-bottom: 6px; }
+.today-records-title span { color: #409eff; font-size: 12px; font-weight: 400; }
+.today-record-item {
+  display: flex; justify-content: space-between; gap: 12px; padding: 8px 0;
+  border-bottom: 1px solid #f1f3f7; color: #606266; font-size: 13px;
+}
+.today-record-item:last-child { border-bottom: 0; }
+.today-records-empty { color: #9aa0aa; font-size: 12px; padding: 6px 0; }
 .setting-row { display: flex; gap: 36px; align-items: center; flex-wrap: wrap; }
 .setting-item { display: flex; align-items: center; gap: 10px; }
 .setting-item > span { color: #606266; font-size: 13px; }
+.meal-tabs { display: flex; border: 1px solid #dcdfe6; border-radius: 7px; overflow: hidden; }
+.meal-tabs button {
+  border: 0; border-right: 1px solid #dcdfe6; background: #fff; color: #606266;
+  padding: 9px 18px; cursor: pointer; transition: background 0.2s, color 0.2s;
+}
+.meal-tabs button:last-child { border-right: 0; }
+.meal-tabs button.active { background: #409eff; color: #fff; }
 .picker-grid {
   display: grid; grid-template-columns: 120px minmax(0, 1fr) 330px;
   gap: 16px; align-items: start;
@@ -360,10 +595,28 @@ onMounted(async () => {
 .category-item:hover { background: #f5f7fb; }
 .category-item.active { background: #ecf5ff; color: #409eff; font-weight: 600; }
 .category-icon { font-size: 17px; }
+.custom-food-add {
+  width: 100%; margin-bottom: 6px; padding: 8px 4px; border: 1px dashed #b8c7e6;
+  border-radius: 8px; background: #f8faff; color: #409eff; cursor: pointer;
+}
+.custom-tip { color: #8a8f99; font-size: 12px; text-align: right; }
 .food-panel {
   background: #fff; border-radius: 14px; padding: 16px;
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 10px rgba(16, 24, 40, 0.05);
 }
+.food-search-row { display: flex; gap: 10px; align-items: center; }
+.food-search-row :deep(.el-input) { flex: 1; }
+.recognize-btn { flex-shrink: 0; }
+.image-input { display: none; }
+.recognition-preview { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 10px; border-radius: 10px; }
+.recognition-tip { margin-bottom: 12px; color: #8a8f99; font-size: 12px; }
+.recognition-item { padding: 14px 0; border-top: 1px solid #eef1f6; }
+.recognition-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.confidence { margin-left: 10px; color: #9aa0aa; font-size: 12px; }
+.recognition-controls { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+.recognition-nutrition { margin: 10px 0; color: #606266; font-size: 13px; line-height: 1.7; }
+.recognition-note { margin-bottom: 10px; color: #9aa0aa; font-size: 12px; }
+:global(.recognition-dialog), :global(.custom-food-dialog) { max-width: 92vw; }
 .food-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px; margin-top: 16px; min-height: 220px;
@@ -419,16 +672,28 @@ onMounted(async () => {
   .basket-list { max-height: none; }
 }
 @media (max-width: 700px) {
-  .picker-grid { display: block; }
-  .category-panel {
-    display: flex; overflow-x: auto; gap: 4px; margin-bottom: 12px; padding: 6px;
+  .picker-grid {
+    display: grid; grid-template-columns: 82px minmax(0, 1fr);
+    gap: 10px; align-items: start;
   }
-  .category-item { flex-shrink: 0; padding: 8px 12px; }
-  .food-panel { padding: 12px; }
+  .category-panel {
+    display: block; margin: 0; padding: 6px; width: auto;
+    grid-column: 1; grid-row: 2;
+  }
+  .category-item { padding: 9px 6px; font-size: 12px; gap: 5px; white-space: nowrap; }
+  .category-icon { font-size: 15px; }
+  .food-panel { padding: 10px; grid-column: 2; grid-row: 2; }
   .food-grid { grid-template-columns: 1fr; gap: 10px; }
-  .basket-panel { margin-top: 12px; padding: 14px; }
+  .food-card { padding: 10px; }
+  .food-name { font-size: 14px; }
+  .food-energy { font-size: 18px; }
+  .basket-panel {
+    margin: 0 0 2px; padding: 14px;
+    grid-column: 1 / -1; grid-row: 1;
+  }
   .setting-row { gap: 14px; }
   .setting-item { width: 100%; justify-content: space-between; }
-  .setting-item :deep(.el-radio-group) { display: flex; }
+  .setting-item .meal-tabs { flex: 1; overflow-x: auto; }
+  .meal-tabs button { flex: 1; min-width: 56px; padding: 8px 10px; }
 }
 </style>

@@ -149,7 +149,7 @@ public class FitnessTools {
                              @ToolParam(description = "餐次：BREAKFAST/LUNCH/DINNER/SNACK") String mealType) {
         try {
             DietRecord record = nutritionService.addRecord(UserContext.getUserId(),
-                    new DietRecordRequest(null, mealType, foodId, amountGrams));
+                    new DietRecordRequest(null, mealType, foodId, false, null, amountGrams));
             return String.format("已记录：%s %.1fg，摄入 %.1f kcal、蛋白质 %.1fg、碳水 %.1fg、脂肪 %.1fg。",
                     record.getFoodName(), record.getAmountGrams(), record.getCalories(),
                     record.getProteinG(), record.getCarbsG(), record.getFatG());

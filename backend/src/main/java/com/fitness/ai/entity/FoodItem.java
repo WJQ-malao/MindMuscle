@@ -27,5 +27,7 @@ public class FoodItem {
     private Double fatPer100g;
     private String dataSource;
     private Integer enabled;
+    @TableField(exist = false)
+    private Boolean custom;
     private LocalDateTime createTime;
 }

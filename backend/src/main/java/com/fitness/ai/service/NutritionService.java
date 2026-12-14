@@ -2,6 +2,7 @@ package com.fitness.ai.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fitness.ai.dto.CalorieBudgetResponse;
+import com.fitness.ai.dto.CustomFoodRequest;
 import com.fitness.ai.dto.DailyNutritionResponse;
 import com.fitness.ai.dto.DietRecordRequest;
 import com.fitness.ai.dto.NutritionGoalRequest;
@@ -43,17 +44,20 @@ public class NutritionService {
     private final NutritionGoalMapper nutritionGoalMapper;
     private final UserMapper userMapper;
     private final BodyMetricService bodyMetricService;
+    private final CustomFoodService customFoodService;
 
     public NutritionService(FoodItemMapper foodItemMapper,
                             DietRecordMapper dietRecordMapper,
                             NutritionGoalMapper nutritionGoalMapper,
                             UserMapper userMapper,
-                            BodyMetricService bodyMetricService) {
+                            BodyMetricService bodyMetricService,
+                            CustomFoodService customFoodService) {
         this.foodItemMapper = foodItemMapper;
         this.dietRecordMapper = dietRecordMapper;
         this.nutritionGoalMapper = nutritionGoalMapper;
         this.userMapper = userMapper;
         this.bodyMetricService = bodyMetricService;
+        this.customFoodService = customFoodService;
     }
 
     public List<FoodItem> searchFoods(String keyword, int limit) {
@@ -70,9 +74,19 @@ public class NutritionService {
 
     @Transactional
     public DietRecord addRecord(Long userId, DietRecordRequest request) {
-        FoodItem food = foodItemMapper.selectById(request.foodId());
-        if (food == null || !Integer.valueOf(1).equals(food.getEnabled())) {
-            throw new IllegalArgumentException("食物不存在或已停用");
+        FoodItem food;
+        if (Boolean.TRUE.equals(request.custom())) {
+            if (request.foodId() != null) {
+                food = customFoodService.getOwned(userId, request.foodId());
+            } else {
+                food = oneOffFood(request.customFood());
+            }
+        } else {
+            if (request.foodId() == null) throw new IllegalArgumentException("食物不能为空");
+            food = foodItemMapper.selectById(request.foodId());
+            if (food == null || !Integer.valueOf(1).equals(food.getEnabled())) {
+                throw new IllegalArgumentException("食物不存在或已停用");
+            }
         }
         String mealType = normalizeMealType(request.mealType());
         double grams = request.amountGrams();
@@ -82,7 +96,7 @@ public class NutritionService {
         record.setUserId(userId);
         record.setRecordDate(request.recordDate() == null ? LocalDate.now() : request.recordDate());
         record.setMealType(mealType);
-        record.setFoodId(food.getId());
+        record.setFoodId(Boolean.TRUE.equals(request.custom()) ? null : food.getId());
         record.setFoodName(food.getName());
         record.setAmountGrams(round1(grams));
         record.setCalories(round1(food.getCaloriesPer100g() * ratio));
@@ -91,6 +105,17 @@ public class NutritionService {
         record.setFatG(round1(food.getFatPer100g() * ratio));
         dietRecordMapper.insert(record);
         return record;
+    }
+
+    private FoodItem oneOffFood(CustomFoodRequest request) {
+        if (request == null) throw new IllegalArgumentException("自定义食物信息不能为空");
+        FoodItem food = new FoodItem();
+        food.setName(request.name().trim());
+        food.setCaloriesPer100g(request.caloriesPer100g());
+        food.setProteinPer100g(request.proteinPer100g());
+        food.setCarbsPer100g(request.carbsPer100g());
+        food.setFatPer100g(request.fatPer100g());
+        return food;
     }
 
     public List<DietRecord> listRecords(Long userId, LocalDate date) {

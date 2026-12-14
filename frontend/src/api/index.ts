@@ -47,6 +47,19 @@ export interface FoodItem {
   carbsPer100g: number
   fatPer100g: number
   dataSource?: string
+  custom?: boolean
+}
+
+export interface FoodRecognitionItem {
+  recognizedName: string
+  estimatedGrams: number
+  confidence: number
+  note: string
+  matchedFood: FoodItem | null
+  caloriesPer100g: number | null
+  proteinPer100g: number | null
+  carbsPer100g: number | null
+  fatPer100g: number | null
 }
 
 export interface DietRecord {
@@ -386,13 +399,39 @@ export const userApi = {
 export const foodApi = {
   list: (keyword?: string): Promise<any> =>
     request.get('/foods', { params: keyword ? { keyword } : {} }),
+  recognize: (file: File): Promise<any> => {
+    const form = new FormData()
+    form.append('file', file)
+    return request.post('/foods/recognize', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
+    })
+  },
+  createCustom: (data: {
+    name: string
+    icon?: string
+    caloriesPer100g: number
+    proteinPer100g: number
+    carbsPer100g: number
+    fatPer100g: number
+  }): Promise<any> => request.post('/foods/custom', data),
+  removeCustom: (id: number): Promise<any> => request.delete(`/foods/custom/${id}`),
 }
 
 export const dietApi = {
   add: (data: {
     recordDate?: string
     mealType: string
-    foodId: number
+    foodId: number | null
+    custom?: boolean
+    customFood?: {
+      name: string
+      icon?: string
+      caloriesPer100g: number
+      proteinPer100g: number
+      carbsPer100g: number
+      fatPer100g: number
+    } | null
     amountGrams: number
   }) => request.post('/diets', data),
   list: (date?: string): Promise<any> =>

@@ -11,7 +11,7 @@ spring:
       api-key: ${DEEPSEEK_API_KEY:}
       chat:
         options:
-          model: ${CHAT_MODEL:deepseek-chat}
+          model: ${CHAT_MODEL:deepseek-flash}
           temperature: 0.7
     vectorstore:
       # 向量库切换开关：qdrant（默认，单容器轻量）/ milvus（重型，见 application-milvus.yml）
