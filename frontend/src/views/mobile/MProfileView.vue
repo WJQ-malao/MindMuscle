@@ -33,11 +33,14 @@
       <template #header>
         <div class="card-header">
           <span>📈 最近记录</span>
-          <el-button type="primary" size="small" round @click="openRecord">记录今日状态</el-button>
+          <div class="record-actions">
+            <el-button text type="primary" size="small" @click="router.push('/m/metrics')">查看全部</el-button>
+            <el-button type="primary" size="small" round @click="openRecord">记录今日状态</el-button>
+          </div>
         </div>
       </template>
       <div v-if="rows.length" class="record-list">
-        <div v-for="r in rows.slice(-7).reverse()" :key="r.id" class="record">
+        <div v-for="r in recentRows" :key="r.id" class="record">
           <span>{{ r.recordDate }}</span>
           <span>{{ r.weightKg }} kg<span v-if="r.bodyFat"> · {{ r.bodyFat }}%</span></span>
         </div>
@@ -77,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { metricApi, noticeApi, type BodyMetric } from '../../api'
@@ -92,6 +95,9 @@ const avatarUrl = ref(localStorage.getItem('avatar') || '')
 const avatarUpload = ref<InstanceType<typeof AvatarUpload>>()
 const rows = ref<BodyMetric[]>([])
 const unreadCount = ref(0)
+const recentRows = computed(() => [...rows.value]
+  .sort((a, b) => b.recordDate.localeCompare(a.recordDate) || b.id - a.id)
+  .slice(0, 2))
 const dialogVisible = ref(false)
 const saving = ref(false)
 const form = reactive<{ weightKg: number; bodyFat?: number; recordDate?: string }>({
@@ -161,6 +167,7 @@ onMounted(() => {
 .sub { color: #999; font-size: 13px; margin-top: 3px; }
 .m-card { border-radius: 12px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
+.record-actions { display: flex; align-items: center; gap: 4px; }
 .record-list { display: flex; flex-direction: column; gap: 8px; }
 .record { display: flex; justify-content: space-between; padding: 10px 12px;
   background: #f7f8fa; border-radius: 8px; color: #555; }

@@ -7,7 +7,7 @@
             <span>📁 计划存档</span>
             <small>{{ rows.length }} 份模板</small>
           </div>
-          <el-button v-if="showViewAll && rows.length > limit" text type="primary"
+          <el-button v-if="showViewAll" text type="primary"
                      @click="router.push(allArchivesPath)">
             查看全部 →
           </el-button>

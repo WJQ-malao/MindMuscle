@@ -45,6 +45,7 @@ const router = createRouter({
         { path: 'notices', component: () => import('../views/NoticeView.vue'), meta: { title: '消息中心' } },
         { path: 'train', component: () => import('../views/mobile/MTrainView.vue'), meta: { title: '训练', tab: true } },
         { path: 'profile', component: () => import('../views/mobile/MProfileView.vue'), meta: { title: '我的', tab: true } },
+        { path: 'metrics', component: () => import('../views/BodyMetricView.vue'), meta: { title: '全部身体记录' } },
         { path: 'archives', component: () => import('../views/PlanArchivesView.vue'), meta: { title: '全部计划存档' } },
         // 管理员：复用 PC 端页面（表格类组件在窄屏下可横向滚动）
         { path: 'admin', component: () => import('../views/mobile/MAdminView.vue'), meta: { title: '平台管理', admin: true } },
