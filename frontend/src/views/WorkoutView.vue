@@ -256,7 +256,12 @@ const currentPlan = computed(() => plans.value.find((p) => p.id === currentPlanI
 const itemsByDay = (d: number) => items.value.filter((i) => i.dayOfWeek === d)
 /** 当前选中那一天的训练项（编辑/创建按天维度） */
 const currentDayItems = computed(() => itemsByDay(Number(day.value)))
-const trainingDays = computed(() => new Set(items.value.map((item) => item.dayOfWeek)).size)
+/** 本周训练日：只统计当前选中周的计划，查看其他周时不重复计入 */
+const trainingDays = computed(() => {
+  const plan = currentPlan.value
+  if (!plan || (plan.weekStart && plan.weekStart !== fmtISO(weekDates.value[0]))) return 0
+  return new Set(items.value.map((item) => item.dayOfWeek)).size
+})
 
 async function load() {
   loading.value = true
