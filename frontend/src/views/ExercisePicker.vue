@@ -52,6 +52,9 @@
           <el-input v-model="customName" placeholder="库里没有？输入自定义动作名" size="small" style="width: 260px"
                     @keyup.enter="addCustom" />
           <el-button size="small" @click="addCustom">加入已选</el-button>
+          <el-button size="small" type="primary" plain :loading="recognizing" @click="imageInput?.click()">
+            📷 拍照识别
+          </el-button>
         </div>
       </div>
 
