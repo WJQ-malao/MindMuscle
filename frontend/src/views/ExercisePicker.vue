@@ -12,9 +12,16 @@
 
       <!-- 中间：搜索 + 器械筛选 + 动作卡片 -->
       <div class="picker-main">
-        <el-input v-model="keyword" placeholder="输入动作名字搜索" clearable size="large">
-          <template #prefix><el-icon><Search /></el-icon></template>
-        </el-input>
+        <div class="search-row">
+          <el-input v-model="keyword" placeholder="输入动作名字搜索" clearable size="large" class="search-input">
+            <template #prefix><el-icon><Search /></el-icon></template>
+          </el-input>
+          <el-button size="large" type="primary" plain :loading="recognizing" @click="imageInput?.click()">
+            📷 拍照识别
+          </el-button>
+          <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp"
+                 class="recognition-file" @change="onRecognizeImage" />
+        </div>
 
         <div class="equip-chips">
           <span v-for="e in equipmentOptions" :key="e" class="chip"
@@ -45,11 +52,6 @@
           <el-input v-model="customName" placeholder="库里没有？输入自定义动作名" size="small" style="width: 260px"
                     @keyup.enter="addCustom" />
           <el-button size="small" @click="addCustom">加入已选</el-button>
-          <el-button size="small" type="primary" plain :loading="recognizing" @click="imageInput?.click()">
-            📷 拍照识别
-          </el-button>
-          <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp"
-                 class="recognition-file" @change="onRecognizeImage" />
         </div>
       </div>
 
@@ -591,6 +593,9 @@ function finish() {
   margin-top: 10px; padding: 8px 10px; background: #f7f8fa; border-radius: 8px;
   color: #888; font-size: 12px; cursor: pointer; line-height: 1.6;
 }
+.search-row { display: flex; gap: 8px; align-items: center; }
+.search-input { flex: 1; min-width: 0; }
+.search-row .el-button { flex-shrink: 0; }
 .manual-add { display: flex; gap: 10px; align-items: center; }
 .basket-archive-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .archive-options { min-height: 80px; }
