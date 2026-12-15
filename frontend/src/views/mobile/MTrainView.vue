@@ -1,7 +1,15 @@
 <template>
   <div>
     <div class="training-hero">
-      <div class="hero-overline">TRAINING OVERVIEW</div>
+      <div class="hero-top">
+        <div class="hero-overline">TRAINING OVERVIEW</div>
+        <button v-if="activePlan" type="button" class="hero-recognize-btn" :disabled="recognizing"
+                @click="recognizeInput?.click()">
+          {{ recognizing ? '识别中…' : '📷 拍照识别' }}
+        </button>
+        <input ref="recognizeInput" type="file" accept="image/jpeg,image/png,image/webp"
+               class="recognize-file" @change="onRecognizeFromToolbar" />
+      </div>
       <h3>{{ activePlan ? (currentDayTitle || currentDayText) : '本周训练计划' }}</h3>
       <p>{{ activePlan ? (activePlan.goal || '科学训练') : '从一个动作开始，完成每一次训练' }}</p>
       <button v-if="activePlan" type="button" class="plan-info-btn" @click="openPlanInfo">编辑计划信息</button>
@@ -22,16 +30,11 @@
         <div class="m-actions">
           <el-button v-if="!activePlan" size="small" @click="openNewPlanPicker">创建计划</el-button>
           <template v-else>
-            <el-button size="small" plain type="primary" :loading="recognizing" @click="recognizeInput?.click()">
-              📷 拍照识别
-            </el-button>
             <el-button size="small" plain @click="openArchiveDialog">存为模板</el-button>
             <el-button size="small" plain type="primary" @click="openDayPicker">
               {{ currentDayHasItems ? '编辑计划' : '添加动作' }}
             </el-button>
           </template>
-          <input ref="recognizeInput" type="file" accept="image/jpeg,image/png,image/webp"
-                 class="recognize-file" @change="onRecognizeFromToolbar" />
         </div>
       </div>
       <div class="week-strip">
@@ -575,6 +578,9 @@ onMounted(async () => {
   background: linear-gradient(135deg, #172554 0%, #4f46e5 58%, #7c3aed 100%);
   box-shadow: 0 10px 24px rgba(79, 70, 229, 0.23);
 }
+.hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hero-recognize-btn { padding: 4px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.hero-recognize-btn:disabled { opacity: .6; }
 .hero-overline { font-size: 9px; letter-spacing: 1.6px; opacity: 0.55; }
 .training-hero h3 { margin: 7px 0 0; font-size: 20px; }
 .training-hero p { margin: 6px 0 0; font-size: 12px; opacity: 0.75; }
