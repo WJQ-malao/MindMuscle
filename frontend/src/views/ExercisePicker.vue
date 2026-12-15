@@ -12,18 +12,9 @@
 
       <!-- 中间：搜索 + 器械筛选 + 动作卡片 -->
       <div class="picker-main">
-        <div class="search-row">
-          <el-input v-model="keyword" placeholder="输入动作名字搜索" clearable size="large" class="search-input">
-            <template #prefix><el-icon><Search /></el-icon></template>
-            <template #append>
-              <el-button :loading="recognizing" class="recognize-append-btn" @click="imageInput?.click()">
-                📷 拍照识别
-              </el-button>
-            </template>
-          </el-input>
-          <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp"
-                 class="recognition-file" @change="onRecognizeImage" />
-        </div>
+        <el-input v-model="keyword" placeholder="输入动作名字搜索" clearable size="large">
+          <template #prefix><el-icon><Search /></el-icon></template>
+        </el-input>
 
         <div class="equip-chips">
           <span v-for="e in equipmentOptions" :key="e" class="chip"
@@ -122,38 +113,6 @@
       <el-button type="primary" :disabled="!archiveSelected" @click="applySelectedArchive">载入</el-button>
     </template>
   </el-dialog>
-
-    <!-- AI 拍照识别动作/器械 -->
-    <el-dialog v-model="recognitionVisible" title="AI 动作/器械识别" width="90%" style="max-width: 420px" append-to-body>
-      <div class="recognition-body">
-        <img v-if="recognitionPreview" :src="recognitionPreview" class="recognition-preview" alt="待识别动作或器械" />
-        <div v-if="recognitionResult">
-          <div class="recognized-name">
-            {{ recognitionResult.matchedExercise?.name || recognitionResult.name }}
-          </div>
-          <div class="recognized-meta">
-            <el-tag size="small">{{ recognitionResult.matchedExercise?.muscleGroup || recognitionResult.muscleGroup || '未识别肌群' }}</el-tag>
-            <el-tag size="small" type="info">
-              {{ recognitionResult.matchedExercise?.equipment || recognitionResult.equipment || '未识别器械' }}
-            </el-tag>
-            <span class="confidence">置信度 {{ Math.round((recognitionResult.confidence || 0) * 100) }}%</span>
-          </div>
-          <div v-if="recognitionResult.matchedExercise" class="matched-tip">
-            已匹配动作库：{{ recognitionResult.matchedExercise.name }}
-          </div>
-          <div v-if="recognitionResult.note" class="recognition-note">{{ recognitionResult.note }}</div>
-          <div v-if="recognitionResult.alternatives?.length" class="recognition-note">
-            相近动作：{{ recognitionResult.alternatives.join('、') }}
-          </div>
-        </div>
-        <el-empty v-else description="未识别到健身动作或器械，请换一张清晰图片" :image-size="60" />
-        <div class="recognition-tip">识别结果由 AI 估算，请确认后再加入已选。</div>
-      </div>
-      <template #footer>
-        <el-button @click="recognitionVisible = false">取消</el-button>
-        <el-button type="primary" :disabled="!recognitionResult?.name" @click="confirmRecognized">加入已选</el-button>
-      </template>
-    </el-dialog>
 
   <!-- 点+后的组次填写弹窗 -->
     <el-dialog v-model="configVisible" :title="`添加「${configEx?.name}」`" width="360px" append-to-body>
@@ -369,85 +328,6 @@ function removeFromBasket(b: BasketItem) {
   basket.value = basket.value.filter((x) => x !== b)
 }
 
-// ---- AI 拍照识别动作/器械 ----
-
-const imageInput = ref<HTMLInputElement>()
-const recognizing = ref(false)
-const recognitionVisible = ref(false)
-const recognitionPreview = ref('')
-const recognitionResult = ref<any>(null)
-const muscleGroups = ['胸', '背', '腿', '肩', '手臂', '核心', '有氧']
-
-async function onRecognizeImage(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
-  if (file.size > 20 * 1024 * 1024) {
-    ElMessage.warning('原始图片不能超过 20MB')
-    input.value = ''
-    return
-  }
-  recognizing.value = true
-  try {
-    const compressed = await compressImage(file)
-    if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
-    recognitionPreview.value = URL.createObjectURL(compressed)
-    const res: any = await exerciseApi.recognize(compressed)
-    recognitionResult.value = res.data ?? null
-    recognitionVisible.value = true
-  } catch (e) {
-    console.error(e)
-  } finally {
-    recognizing.value = false
-    input.value = ''
-  }
-}
-
-async function compressImage(file: File): Promise<File> {
-  const source = URL.createObjectURL(file)
-  try {
-    const image = new Image()
-    image.src = source
-    await image.decode()
-    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('当前浏览器不支持图片压缩')
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
-    if (!blob) throw new Error('图片压缩失败')
-    return new File([blob], 'exercise.jpg', { type: 'image/jpeg' })
-  } finally {
-    URL.revokeObjectURL(source)
-  }
-}
-
-function confirmRecognized() {
-  const r = recognitionResult.value
-  if (!r?.name && !r?.matchedExercise?.name) return
-  const matched = r.matchedExercise
-  const name = matched?.name || String(r.name).trim()
-  const rawGroup = matched?.muscleGroup || r.muscleGroup
-  const muscleGroup = muscleGroups.includes(rawGroup)
-    ? rawGroup
-    : (muscleGroups.includes(currentGroup.value) ? currentGroup.value : '核心')
-  basket.value = [...basket.value, {
-    name, muscleGroup, sets: 4, reps: 10, weightKg: null,
-    dayOfWeek: props.dayOfWeek ?? 1,
-    isNew: true,
-  }]
-  ElMessage.success(`已加入：${name}`)
-  recognitionVisible.value = false
-}
-
-function clearRecognition() {
-  recognitionResult.value = null
-  if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
-  recognitionPreview.value = ''
-}
-
 // ---- 使用存档：载入已保存的模板内容 ----
 
 const archiveVisible = ref(false)
@@ -595,9 +475,6 @@ function finish() {
   margin-top: 10px; padding: 8px 10px; background: #f7f8fa; border-radius: 8px;
   color: #888; font-size: 12px; cursor: pointer; line-height: 1.6;
 }
-.search-row { display: flex; gap: 8px; align-items: center; }
-.search-input { flex: 1; min-width: 0; }
-:deep(.recognize-append-btn) { color: #409eff; font-weight: 600; }
 .manual-add { display: flex; gap: 10px; align-items: center; }
 .basket-archive-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .archive-options { min-height: 80px; }
@@ -620,15 +497,6 @@ function finish() {
 .basket-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .basket-name { font-weight: 600; font-size: 14px; }
 .basket-fields { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: #888; font-size: 12px; }
-.recognition-file { display: none; }
-.recognition-body { text-align: center; }
-.recognition-preview { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 12px; border-radius: 10px; }
-.recognized-name { font-size: 18px; font-weight: 700; color: #303645; }
-.recognized-meta { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-.confidence { color: #9aa0aa; font-size: 12px; }
-.matched-tip { margin-top: 8px; color: #67c23a; font-size: 12px; }
-.recognition-note { margin-top: 8px; color: #606266; font-size: 13px; line-height: 1.6; text-align: left; }
-.recognition-tip { margin-top: 12px; color: #9aa0aa; font-size: 12px; }
 
 /* 移动端适配（手机微信/窄屏）：三栏纵向堆叠，导航横向滑动 */
 @media (max-width: 768px) {

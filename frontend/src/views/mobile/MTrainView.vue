@@ -22,11 +22,16 @@
         <div class="m-actions">
           <el-button v-if="!activePlan" size="small" @click="openNewPlanPicker">创建计划</el-button>
           <template v-else>
+            <el-button size="small" plain type="primary" :loading="recognizing" @click="recognizeInput?.click()">
+              📷 拍照识别
+            </el-button>
             <el-button size="small" plain @click="openArchiveDialog">存为模板</el-button>
             <el-button size="small" plain type="primary" @click="openDayPicker">
               {{ currentDayHasItems ? '编辑计划' : '添加动作' }}
             </el-button>
           </template>
+          <input ref="recognizeInput" type="file" accept="image/jpeg,image/png,image/webp"
+                 class="recognize-file" @change="onRecognizeFromToolbar" />
         </div>
       </div>
       <div class="week-strip">
@@ -69,6 +74,37 @@
     <ExercisePicker :visible="pickerVisible" :mode="pickerMode" :plan-id="activePlan?.id"
                     :day-of-week="Number(day)"
                     @close="pickerVisible = false" @finish="onBasketFinish" @apply="onPickerApply" />
+
+    <!-- 拍照识别动作/器械，直接加入当天 -->
+    <el-dialog v-model="recognitionVisible" title="AI 动作/器械识别" width="90%" style="max-width: 420px" append-to-body>
+      <div class="recognition-body">
+        <img v-if="recognitionPreview" :src="recognitionPreview" class="recognition-preview" alt="待识别动作或器械" />
+        <div v-if="recognitionResult">
+          <div class="recognized-name">
+            {{ recognitionResult.matchedExercise?.name || recognitionResult.name }}
+          </div>
+          <div class="recognized-meta">
+            <el-tag size="small">{{ recognitionResult.matchedExercise?.muscleGroup || recognitionResult.muscleGroup || '未识别肌群' }}</el-tag>
+            <el-tag size="small" type="info">
+              {{ recognitionResult.matchedExercise?.equipment || recognitionResult.equipment || '未识别器械' }}
+            </el-tag>
+            <span class="confidence">置信度 {{ Math.round((recognitionResult.confidence || 0) * 100) }}%</span>
+          </div>
+          <div v-if="recognitionResult.note" class="recognition-note">{{ recognitionResult.note }}</div>
+          <div v-if="recognitionResult.alternatives?.length" class="recognition-note">
+            相近动作：{{ recognitionResult.alternatives.join('、') }}
+          </div>
+          <div class="recognition-tip">将添加到 {{ dayNames[Number(day)] }}：默认 4 组 × 10 次，添加后可编辑调整。</div>
+        </div>
+        <el-empty v-else description="未识别到健身动作或器械，请换一张清晰图片" :image-size="60" />
+      </div>
+      <template #footer>
+        <el-button @click="recognitionVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!recognitionResult?.name" :loading="addingRecognized" @click="confirmRecognized">
+          加入当天动作
+        </el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="planInfoVisible" title="编辑计划信息" width="90%" style="max-width: 420px">
       <el-form label-width="90px">
@@ -141,7 +177,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { workoutApi, archiveApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../../api'
+import { workoutApi, archiveApi, exerciseApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../../api'
 import ExercisePicker, { type ApplyDiff, type BasketItem } from '../ExercisePicker.vue'
 import { useDateMarks } from '../../utils/useDateMarks'
 
@@ -211,6 +247,15 @@ const newPlanForm = reactive({ title: '', goal: '增肌', daysPerWeek: 4 })
 const planInfoVisible = ref(false)
 const planInfoSaving = ref(false)
 const planInfoForm = reactive({ dayTitle: '', goal: '增肌' })
+
+// ---- 拍照识别动作/器械（训练页入口，直接加入当天） ----
+const recognizeInput = ref<HTMLInputElement>()
+const recognizing = ref(false)
+const addingRecognized = ref(false)
+const recognitionVisible = ref(false)
+const recognitionPreview = ref('')
+const recognitionResult = ref<any>(null)
+const muscleGroups = ['胸', '背', '腿', '肩', '手臂', '核心', '有氧']
 
 const checkinVisible = ref(false)
 const saving = ref(false)
@@ -362,6 +407,81 @@ async function savePlan() {
   }
 }
 
+async function onRecognizeFromToolbar(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.warning('原始图片不能超过 20MB')
+    input.value = ''
+    return
+  }
+  recognizing.value = true
+  try {
+    const compressed = await compressImage(file)
+    if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
+    recognitionPreview.value = URL.createObjectURL(compressed)
+    const res: any = await exerciseApi.recognize(compressed)
+    recognitionResult.value = res.data ?? null
+    recognitionVisible.value = true
+  } catch (e) {
+    console.error(e)
+  } finally {
+    recognizing.value = false
+    input.value = ''
+  }
+}
+
+async function compressImage(file: File): Promise<File> {
+  const source = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('当前浏览器不支持图片压缩')
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+    if (!blob) throw new Error('图片压缩失败')
+    return new File([blob], 'exercise.jpg', { type: 'image/jpeg' })
+  } finally {
+    URL.revokeObjectURL(source)
+  }
+}
+
+async function confirmRecognized() {
+  const r = recognitionResult.value
+  if (!activePlan.value || (!r?.name && !r?.matchedExercise?.name)) return
+  const matched = r.matchedExercise
+  const name = matched?.name || String(r.name).trim()
+  const rawGroup = matched?.muscleGroup || r.muscleGroup
+  const muscleGroup = muscleGroups.includes(rawGroup) ? rawGroup : '核心'
+  const isAerobic = muscleGroup === '有氧'
+  addingRecognized.value = true
+  try {
+    await workoutApi.addItem(activePlan.value.id, {
+      exerciseName: name,
+      muscleGroup,
+      dayOfWeek: Number(day.value),
+      sets: isAerobic ? 1 : 4,
+      reps: isAerobic ? 30 : 10,
+      weightKg: null,
+    })
+    ElMessage.success(`已添加到${dayNames[Number(day.value)]}：${name}`)
+    recognitionVisible.value = false
+    const it: any = await workoutApi.items(activePlan.value.id)
+    items.value = it.data
+    await loadFatigue()
+    loadMarkedDates(pickedDate.value)
+  } finally {
+    addingRecognized.value = false
+  }
+}
+
 // ---- 存为模板（计划存档，与 PC 端一致） ----
 
 const archiveVisible = ref(false)
@@ -463,7 +583,15 @@ onMounted(async () => {
 .hero-stats > div { padding: 8px 4px; border-radius: 10px; text-align: center; background: rgba(255,255,255,.12); }
 .hero-stats b { display: block; font-size: 20px; }
 .hero-stats span { display: block; margin-top: 2px; font-size: 10px; opacity: .72; }
-.m-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin: 0; flex-shrink: 0; }
+.m-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin: 0; flex-shrink: 0; flex-wrap: wrap; }
+.recognize-file { display: none; }
+.recognition-body { text-align: center; }
+.recognition-preview { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 12px; border-radius: 10px; }
+.recognized-name { font-size: 18px; font-weight: 700; color: #303645; }
+.recognized-meta { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.confidence { color: #9aa0aa; font-size: 12px; }
+.recognition-note { margin-top: 8px; color: #606266; font-size: 13px; line-height: 1.6; text-align: left; }
+.recognition-tip { margin-top: 12px; color: #9aa0aa; font-size: 12px; }
 .m-actions :deep(.el-button) { margin-left: 0; padding: 7px 10px; }
 .training-board { margin-top: 18px; }
 .week-strip {
