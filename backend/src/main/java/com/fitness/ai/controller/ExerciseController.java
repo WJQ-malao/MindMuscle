@@ -2,9 +2,11 @@ package com.fitness.ai.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fitness.ai.common.Result;
+import com.fitness.ai.dto.ExerciseRecognitionResponse;
 import com.fitness.ai.dto.ExerciseUpsertRequest;
 import com.fitness.ai.entity.ExerciseLib;
 import com.fitness.ai.mapper.ExerciseLibMapper;
+import com.fitness.ai.service.ExerciseRecognitionService;
 import com.fitness.ai.security.RequireRole;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,13 +34,16 @@ import java.util.UUID;
 public class ExerciseController {
 
     private final ExerciseLibMapper exerciseLibMapper;
+    private final ExerciseRecognitionService exerciseRecognitionService;
 
     /** 插图存储目录，见 app.exercise-images.dir */
     private final Path storeDir;
 
     public ExerciseController(ExerciseLibMapper exerciseLibMapper,
+                              ExerciseRecognitionService exerciseRecognitionService,
                               @Value("${app.exercise-images.dir:./exercise-images}") String storeDir) {
         this.exerciseLibMapper = exerciseLibMapper;
+        this.exerciseRecognitionService = exerciseRecognitionService;
         this.storeDir = Path.of(storeDir).toAbsolutePath().normalize();
     }
 
@@ -51,6 +56,12 @@ public class ExerciseController {
         }
         wrapper.orderByAsc(ExerciseLib::getMuscleGroup).orderByAsc(ExerciseLib::getSort);
         return Result.ok(exerciseLibMapper.selectList(wrapper));
+    }
+
+    /** AI 拍照识别健身动作/器械 */
+    @PostMapping("/recognize")
+    public Result<ExerciseRecognitionResponse> recognize(@RequestParam("file") MultipartFile file) {
+        return Result.ok(exerciseRecognitionService.recognize(file));
     }
 
     /** 新增动作（仅管理员，RBAC: exercise:manage） */

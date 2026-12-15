@@ -318,6 +318,15 @@ export interface Exercise {
 
 export const exerciseApi = {
   list: (): Promise<any> => request.get('/exercises'),
+  /** AI 拍照识别健身动作或器械 */
+  recognize: (file: File): Promise<any> => {
+    const form = new FormData()
+    form.append('file', file)
+    return request.post('/exercises/recognize', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
+    })
+  },
   create: (data: Omit<Exercise, 'id'>) => request.post('/exercises', data),
   update: (id: number, data: Omit<Exercise, 'id'>) => request.put(`/exercises/${id}`, data),
   remove: (id: number) => request.delete(`/exercises/${id}`),
