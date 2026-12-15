@@ -1,18 +1,61 @@
 <template>
   <div>
     <div class="training-hero">
-      <div class="hero-top">
-        <div class="hero-overline">TRAINING OVERVIEW</div>
-        <button v-if="activePlan" type="button" class="hero-recognize-btn" :disabled="recognizing"
-                @click="recognizeInput?.click()">
-          {{ recognizing ? '识别中…' : '📷 拍照识别' }}
+      <div class="hero-main">
+        <div class="hero-copy">
+          <div class="hero-overline">TRAINING OVERVIEW</div>
+          <h3>{{ activePlan ? (currentDayTitle || currentDayText) : '本周训练计划' }}</h3>
+          <p>{{ activePlan ? (activePlan.goal || '科学训练') : '从一个动作开始，完成每一次训练' }}</p>
+          <button v-if="activePlan" type="button" class="plan-info-btn" @click="openPlanInfo">编辑计划信息</button>
+        </div>
+        <button v-if="activePlan" type="button" class="hero-recognize-btn"
+                :class="{ 'is-loading': recognizing || videoRecording }" :disabled="recognizing"
+                aria-label="短按拍照识别器械和动作，长按录制五秒视频"
+                @pointerdown="startRecognitionPress" @pointerup="endRecognitionPress"
+                @pointercancel="endRecognitionPress" @pointerleave="cancelRecognitionPress"
+                @contextmenu.prevent @click="onRecognitionClick">
+          <svg class="camera-icon" viewBox="0 0 64 48" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="camera-body" x1="12" y1="9" x2="50" y2="43" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFFFFF" />
+                <stop offset=".48" stop-color="#E7EDF7" />
+                <stop offset="1" stop-color="#A9B8D0" />
+              </linearGradient>
+              <linearGradient id="camera-top" x1="23" y1="6" x2="40" y2="17" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFFFFF" />
+                <stop offset="1" stop-color="#B8C5D9" />
+              </linearGradient>
+              <radialGradient id="camera-lens" cx="0" cy="0" r="1" gradientTransform="translate(28 24) rotate(48) scale(15)">
+                <stop stop-color="#8BE9FF" />
+                <stop offset=".28" stop-color="#397DCB" />
+                <stop offset=".65" stop-color="#1B315E" />
+                <stop offset="1" stop-color="#080D22" />
+              </radialGradient>
+            </defs>
+            <path d="M9 14h10l4-7h18l4 7h10a5 5 0 0 1 5 5v19a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V19a5 5 0 0 1 5-5Z" fill="url(#camera-body)" stroke="rgba(255,255,255,.85)" stroke-width="1.2" />
+            <path d="m19 14 4-7h18l4 7H19Z" fill="url(#camera-top)" />
+            <path d="M7 18c0-1.7 1.3-3 3-3h9l2-4h22l2 4h9c1.7 0 3 1.3 3 3v4H7v-4Z" fill="#FFFFFF" opacity=".38" />
+            <rect x="42" y="9" width="10" height="4" rx="2" fill="#7D8DA7" />
+            <rect x="43" y="9" width="8" height="2" rx="1" fill="#E9F0FA" />
+            <rect x="10" y="19" width="10" height="7" rx="2" fill="#7789A5" />
+            <rect x="11.5" y="20.5" width="7" height="3.5" rx="1" fill="#E8F5FF" />
+            <circle cx="50" cy="20" r="2" fill="#8C9AB0" />
+            <circle cx="32" cy="29" r="14" fill="#73849F" stroke="#F8FAFD" stroke-width="2" />
+            <circle cx="32" cy="29" r="11" fill="#202E4B" stroke="#A7B6CC" stroke-width="1.4" />
+            <circle cx="32" cy="29" r="8.5" fill="url(#camera-lens)" />
+            <path d="M26 27a7 7 0 0 1 7-5" stroke="#C4F4FF" stroke-width="2" stroke-linecap="round" opacity=".9" />
+            <circle cx="27" cy="24" r="1.7" fill="#FFFFFF" opacity=".9" />
+            <path d="M53 29v7a3 3 0 0 1-3 3h-3" stroke="#8292AA" stroke-width="2" stroke-linecap="round" opacity=".65" />
+          </svg>
+          <span class="recognition-label">
+            <b>{{ recognizing ? '正在识别…' : '拍照识别器械和动作' }}</b>
+          </span>
         </button>
         <input ref="recognizeInput" type="file" accept="image/jpeg,image/png,image/webp"
                class="recognize-file" @change="onRecognizeFromToolbar" />
+        <input ref="videoInput" type="file" accept="video/*" capture="environment"
+               class="recognize-file" @change="onVideoPicked" />
       </div>
-      <h3>{{ activePlan ? (currentDayTitle || currentDayText) : '本周训练计划' }}</h3>
-      <p>{{ activePlan ? (activePlan.goal || '科学训练') : '从一个动作开始，完成每一次训练' }}</p>
-      <button v-if="activePlan" type="button" class="plan-info-btn" @click="openPlanInfo">编辑计划信息</button>
       <div class="hero-stats">
         <div><b>{{ trainingDays }}</b><span>本周训练日</span></div>
         <div><b>{{ currentDayHasItems ? itemsByDay(Number(day)).length : 0 }}</b><span>当日动作</span></div>
@@ -109,6 +152,23 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="videoDialogVisible" title="录制识别视频" width="90%" style="max-width: 420px"
+               append-to-body :show-close="false" :close-on-click-modal="false" :close-on-press-escape="false">
+      <div class="video-recorder">
+        <video ref="videoElement" class="video-preview" muted playsinline autoplay />
+        <div class="recording-status">
+          <span class="recording-dot" :class="{ active: videoRecording }" />
+          {{ videoStarting ? '正在启动相机…' : `录制中 ${recordingSeconds.toFixed(1)} / 5.0 秒` }}
+        </div>
+        <el-progress :percentage="recordingProgress" :show-text="false" :stroke-width="6" />
+        <p>将器械或动作保持在画面中央，最长录制 5 秒，松开按钮可提前结束。</p>
+      </div>
+      <template #footer>
+        <el-button @click="cancelVideoRecording">取消</el-button>
+        <el-button type="primary" :disabled="!videoRecording" @click="finishVideoRecording">完成并识别</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="planInfoVisible" title="编辑计划信息" width="90%" style="max-width: 420px">
       <el-form label-width="90px">
         <el-form-item label="计划名称"><el-input v-model="planInfoForm.dayTitle" maxlength="100" placeholder="留空则显示当天日期" clearable /></el-form-item>
@@ -178,7 +238,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { workoutApi, archiveApi, exerciseApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../../api'
 import ExercisePicker, { type ApplyDiff, type BasketItem } from '../ExercisePicker.vue'
@@ -259,6 +319,23 @@ const recognitionVisible = ref(false)
 const recognitionPreview = ref('')
 const recognitionResult = ref<any>(null)
 const muscleGroups = ['胸', '背', '腿', '肩', '手臂', '核心', '有氧']
+const videoInput = ref<HTMLInputElement>()
+const videoElement = ref<HTMLVideoElement>()
+const videoDialogVisible = ref(false)
+const videoStarting = ref(false)
+const videoRecording = ref(false)
+const recordingSeconds = ref(0)
+const recordingProgress = computed(() => Math.min(100, recordingSeconds.value / 5 * 100))
+let pressTimer: number | undefined
+let autoStopTimer: number | undefined
+let progressTimer: number | undefined
+let longPressTriggered = false
+let suppressRecognitionClick = false
+let stopRequested = false
+let videoCancelled = false
+let mediaRecorder: MediaRecorder | null = null
+let mediaStream: MediaStream | null = null
+let recordedFrame: Promise<File> | null = null
 
 const checkinVisible = ref(false)
 const saving = ref(false)
@@ -410,15 +487,245 @@ async function savePlan() {
   }
 }
 
+function clearPressTimer() {
+  if (pressTimer !== undefined) window.clearTimeout(pressTimer)
+  pressTimer = undefined
+}
+
+function startRecognitionPress(event: PointerEvent) {
+  if (recognizing.value || event.button !== 0) return
+  clearPressTimer()
+  suppressRecognitionClick = false
+  longPressTriggered = false
+  stopRequested = false
+  videoCancelled = false
+  pressTimer = window.setTimeout(() => {
+    longPressTriggered = true
+    suppressRecognitionClick = true
+    void startVideoRecording()
+  }, 500)
+}
+
+function endRecognitionPress() {
+  clearPressTimer()
+  if (!longPressTriggered) return
+  stopRequested = true
+  finishVideoRecording()
+}
+
+function cancelRecognitionPress() {
+  if (!longPressTriggered) clearPressTimer()
+}
+
+function onRecognitionClick() {
+  if (suppressRecognitionClick) {
+    suppressRecognitionClick = false
+    return
+  }
+  if (!recognizing.value) recognizeInput.value?.click()
+}
+
+function recorderOptions(): MediaRecorderOptions | undefined {
+  const mimeType = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm']
+    .find((type) => MediaRecorder.isTypeSupported(type))
+  return mimeType ? { mimeType } : undefined
+}
+
+async function startVideoRecording() {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    ElMessage.info('当前浏览器将调起系统录像，请选择不超过 5 秒的视频')
+    videoInput.value?.click()
+    return
+  }
+  videoDialogVisible.value = true
+  videoStarting.value = true
+  recordingSeconds.value = 0
+  await nextTick()
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    })
+    if (stopRequested || videoCancelled) {
+      cleanupVideoRecorder()
+      return
+    }
+    if (!videoElement.value) throw new Error('视频预览初始化失败')
+    videoElement.value.srcObject = mediaStream
+    await videoElement.value.play()
+    mediaRecorder = new MediaRecorder(mediaStream, recorderOptions())
+    mediaRecorder.onstop = async () => {
+      const shouldRecognize = !videoCancelled
+      const frame = recordedFrame
+      cleanupVideoRecorder()
+      if (!shouldRecognize || !frame) return
+      try {
+        await recognizeImage(await frame)
+      } catch (error) {
+        console.error(error)
+        ElMessage.error('视频画面提取失败，请重新录制')
+      }
+    }
+    mediaRecorder.onerror = () => {
+      ElMessage.error('录像失败，请重试')
+      cancelVideoRecording()
+    }
+    mediaRecorder.start()
+    videoStarting.value = false
+    videoRecording.value = true
+    const startedAt = performance.now()
+    progressTimer = window.setInterval(() => {
+      recordingSeconds.value = Math.min(5, (performance.now() - startedAt) / 1000)
+    }, 100)
+    autoStopTimer = window.setTimeout(finishVideoRecording, 5000)
+    if (stopRequested) finishVideoRecording()
+  } catch (error: any) {
+    if (!videoCancelled) {
+      ElMessage.warning(error?.name === 'NotAllowedError' ? '请允许使用相机后再长按录像' : '无法启动相机，请检查相机权限')
+    }
+    cleanupVideoRecorder()
+  }
+}
+
+function finishVideoRecording() {
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') return
+  stopRequested = true
+  videoRecording.value = false
+  if (autoStopTimer !== undefined) window.clearTimeout(autoStopTimer)
+  if (progressTimer !== undefined) window.clearInterval(progressTimer)
+  try {
+    recordedFrame = captureCurrentVideoFrame()
+  } catch (error) {
+    console.error(error)
+    ElMessage.error('无法获取视频画面，请重新录制')
+  }
+  mediaRecorder.stop()
+}
+
+function captureCurrentVideoFrame(): Promise<File> {
+  const video = videoElement.value
+  if (!video?.videoWidth || !video.videoHeight) throw new Error('相机画面尚未准备好')
+  const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(video.videoWidth * scale)
+  canvas.height = Math.round(video.videoHeight * scale)
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('当前浏览器不支持视频画面提取')
+  context.drawImage(video, 0, 0, canvas.width, canvas.height)
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(new File([blob], 'exercise-video.jpg', { type: 'image/jpeg' }))
+      else reject(new Error('视频画面提取失败'))
+    }, 'image/jpeg', 0.85)
+  })
+}
+
+function cancelVideoRecording() {
+  videoCancelled = true
+  stopRequested = true
+  recordedFrame = null
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop()
+  else cleanupVideoRecorder()
+}
+
+function cleanupVideoRecorder() {
+  if (autoStopTimer !== undefined) window.clearTimeout(autoStopTimer)
+  if (progressTimer !== undefined) window.clearInterval(progressTimer)
+  autoStopTimer = undefined
+  progressTimer = undefined
+  mediaStream?.getTracks().forEach((track) => track.stop())
+  mediaStream = null
+  mediaRecorder = null
+  if (videoElement.value) videoElement.value.srcObject = null
+  videoDialogVisible.value = false
+  videoStarting.value = false
+  videoRecording.value = false
+  recordedFrame = null
+}
+
+async function onVideoPicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    if (file.size > 50 * 1024 * 1024) throw new Error('视频不能超过 50MB')
+    await recognizeImage(await extractVideoFrame(file))
+  } catch (error: any) {
+    console.error(error)
+    ElMessage.warning(error?.message || '视频读取失败，请重新录制')
+  } finally {
+    input.value = ''
+  }
+}
+
+async function extractVideoFrame(file: File): Promise<File> {
+  const source = URL.createObjectURL(file)
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  video.preload = 'auto'
+  try {
+    const loadedData = new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve()
+      video.onerror = () => reject(new Error('当前浏览器无法读取该视频'))
+    })
+    const metadata = new Promise<void>((resolve, reject) => {
+      video.onloadedmetadata = () => resolve()
+      video.onerror = () => reject(new Error('当前浏览器无法读取该视频'))
+    })
+    video.src = source
+    await metadata
+    if (Number.isFinite(video.duration) && video.duration > 5.2) {
+      throw new Error('请选择不超过 5 秒的视频')
+    }
+    const seekTo = Math.min(2.5, Math.max(0, video.duration / 2))
+    if (seekTo > 0 && Number.isFinite(seekTo)) {
+      const seeked = new Promise<void>((resolve, reject) => {
+        video.onseeked = () => resolve()
+        video.onerror = () => reject(new Error('视频画面提取失败'))
+      })
+      video.currentTime = seekTo
+      await seeked
+    } else {
+      await loadedData
+    }
+    if (!video.videoWidth || !video.videoHeight) throw new Error('视频中没有可用画面')
+    const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(video.videoWidth * scale)
+    canvas.height = Math.round(video.videoHeight * scale)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('当前浏览器不支持视频画面提取')
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    return await new Promise<File>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(new File([blob], 'exercise-video.jpg', { type: 'image/jpeg' }))
+        else reject(new Error('视频画面提取失败'))
+      }, 'image/jpeg', 0.85)
+    })
+  } finally {
+    video.removeAttribute('src')
+    video.load()
+    URL.revokeObjectURL(source)
+  }
+}
+
 async function onRecognizeFromToolbar(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-  if (file.size > 20 * 1024 * 1024) {
-    ElMessage.warning('原始图片不能超过 20MB')
+  try {
+    if (file.size > 20 * 1024 * 1024) throw new Error('原始图片不能超过 20MB')
+    await recognizeImage(file)
+  } catch (error: any) {
+    console.error(error)
+    if (error?.message) ElMessage.warning(error.message)
+  } finally {
     input.value = ''
-    return
   }
+}
+
+async function recognizeImage(file: File) {
   recognizing.value = true
   try {
     const compressed = await compressImage(file)
@@ -427,11 +734,8 @@ async function onRecognizeFromToolbar(event: Event) {
     const res: any = await exerciseApi.recognize(compressed)
     recognitionResult.value = res.data ?? null
     recognitionVisible.value = true
-  } catch (e) {
-    console.error(e)
   } finally {
     recognizing.value = false
-    input.value = ''
   }
 }
 
@@ -565,6 +869,14 @@ async function undoSet(item: WorkoutItem, setNo: number) {
   await loadChecked()
 }
 
+onBeforeUnmount(() => {
+  clearPressTimer()
+  videoCancelled = true
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop()
+  else cleanupVideoRecorder()
+  if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
+})
+
 onMounted(async () => {
   load()
   loadChecked()
@@ -578,9 +890,25 @@ onMounted(async () => {
   background: linear-gradient(135deg, #172554 0%, #4f46e5 58%, #7c3aed 100%);
   box-shadow: 0 10px 24px rgba(79, 70, 229, 0.23);
 }
-.hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.hero-recognize-btn { padding: 4px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font-size: 11px; cursor: pointer; white-space: nowrap; }
-.hero-recognize-btn:disabled { opacity: .6; }
+.hero-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, 34%); align-items: center; gap: 12px; }
+.hero-copy { min-width: 0; }
+.hero-recognize-btn {
+  min-height: 86px; padding: 12px 8px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 7px; border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.32); color: #fff; cursor: pointer; white-space: nowrap;
+  background: linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.09));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16),0 7px 18px rgba(23,20,75,.14);
+  backdrop-filter: blur(8px); transition: transform .18s,background .18s,border-color .18s;
+}
+.hero-recognize-btn:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.55); background: rgba(255,255,255,.22); }
+.hero-recognize-btn:active { transform: scale(.97); }
+.hero-recognize-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.hero-recognize-btn:disabled { opacity: .72; cursor: wait; transform: none; }
+.camera-icon { width: 44px; height: 34px; filter: drop-shadow(0 4px 4px rgba(15,23,42,.25)); }
+.hero-recognize-btn.is-loading .camera-icon { animation: camera-pulse 1s ease-in-out infinite alternate; }
+.recognition-label { display: flex; flex-direction: column; align-items: center; }
+.recognition-label b { font-size: 11px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+@keyframes camera-pulse { from { opacity: .45; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
 .hero-overline { font-size: 9px; letter-spacing: 1.6px; opacity: 0.55; }
 .training-hero h3 { margin: 7px 0 0; font-size: 20px; }
 .training-hero p { margin: 6px 0 0; font-size: 12px; opacity: 0.75; }
@@ -591,6 +919,14 @@ onMounted(async () => {
 .hero-stats span { display: block; margin-top: 2px; font-size: 10px; opacity: .72; }
 .m-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin: 0; flex-shrink: 0; flex-wrap: wrap; }
 .recognize-file { display: none; }
+.hero-recognize-btn { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.video-recorder { text-align: center; }
+.video-preview { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: #111827; }
+.recording-status { display: flex; justify-content: center; align-items: center; gap: 7px; margin: 12px 0 8px; color: #4b5563; font-size: 13px; }
+.recording-dot { width: 9px; height: 9px; border-radius: 50%; background: #a8b0bd; }
+.recording-dot.active { background: #f56c6c; box-shadow: 0 0 0 4px rgba(245,108,108,.14); animation: recording-pulse 1s ease-in-out infinite alternate; }
+.video-recorder p { margin: 10px 0 0; color: #909399; font-size: 12px; line-height: 1.6; }
+@keyframes recording-pulse { from { opacity: .45; } to { opacity: 1; } }
 .recognition-body { text-align: center; }
 .recognition-preview { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 12px; border-radius: 10px; }
 .recognized-name { font-size: 18px; font-weight: 700; color: #303645; }
