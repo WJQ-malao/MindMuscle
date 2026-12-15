@@ -15,10 +15,12 @@
         <div class="search-row">
           <el-input v-model="keyword" placeholder="输入动作名字搜索" clearable size="large" class="search-input">
             <template #prefix><el-icon><Search /></el-icon></template>
+            <template #append>
+              <el-button :loading="recognizing" class="recognize-append-btn" @click="imageInput?.click()">
+                📷 拍照识别
+              </el-button>
+            </template>
           </el-input>
-          <el-button size="large" type="primary" plain :loading="recognizing" @click="imageInput?.click()">
-            📷 拍照识别
-          </el-button>
           <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp"
                  class="recognition-file" @change="onRecognizeImage" />
         </div>
@@ -598,7 +600,7 @@ function finish() {
 }
 .search-row { display: flex; gap: 8px; align-items: center; }
 .search-input { flex: 1; min-width: 0; }
-.search-row .el-button { flex-shrink: 0; }
+:deep(.recognize-append-btn) { color: #409eff; font-weight: 600; }
 .manual-add { display: flex; gap: 10px; align-items: center; }
 .basket-archive-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .archive-options { min-height: 80px; }
