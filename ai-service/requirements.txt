@@ -4,3 +4,7 @@ python-multipart==0.0.20
 mediapipe==0.10.21
 opencv-python-headless==4.11.0.86
 numpy==1.26.4
+jax==0.7.1
+jaxlib==0.7.1
+ml_dtypes==0.5.4
+opencv-contrib-python==4.11.0.86
