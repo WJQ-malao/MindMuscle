@@ -1,5 +1,6 @@
 <template>
   <div>
+    <AdminPageHeader title="动作库管理" description="增删改标准动作，维护训练动作数据。" />
     <el-card shadow="hover">
       <div class="toolbar">
         <el-select v-model="filterCategory" class="toolbar-select" placeholder="全部分类" clearable @change="onFilterChange">
@@ -108,6 +109,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { exerciseApi, type Exercise } from '../api'
+import AdminPageHeader from './AdminPageHeader.vue'
 
 const muscleOptions = ['胸', '背', '腿', '肩', '手臂', '核心']
 /** 窄屏隐藏次要表格列，避免复用PC页时列被挤爆 */

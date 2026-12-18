@@ -1,9 +1,24 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { isMobilePath } from '../utils/route'
+import AdminAIFeaturesView from '../views/AdminAIFeaturesView.vue'
 
 /** 简单判定移动端：屏幕宽度或 UA */
 function isMobile(): boolean {
   return window.innerWidth < 768 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+}
+
+function desktopEquivalent(path: string): string {
+  const routes: Record<string, string> = {
+    '/m': '/dashboard', '/m/home': '/dashboard', '/m/chat': '/chat',
+    '/m/nutrition': '/nutrition', '/m/nutrition/metabolism': '/nutrition/metabolism',
+    '/m/nutrition/record': '/nutrition/record', '/m/notices': '/notices',
+    '/m/train': '/workout', '/m/profile': '/metrics', '/m/metrics': '/body-metrics',
+    '/m/archives': '/archives', '/m/admin': '/dashboard',
+  }
+  if (routes[path]) return routes[path]
+  if (path.startsWith('/m/admin/')) return path.replace('/m/admin/', '/admin/')
+  return '/dashboard'
 }
 
 const router = createRouter({
@@ -18,7 +33,8 @@ const router = createRouter({
       children: [
         { path: 'dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: '数据看板' } },
         { path: 'chat', component: () => import('../views/ChatView.vue'), meta: { title: 'AI 教练' } },
-        { path: 'metrics', component: () => import('../views/BodyMetricView.vue'), meta: { title: '我的' } },
+        { path: 'metrics', component: () => import('../views/mobile/MProfileView.vue'), meta: { title: '我的' } },
+        { path: 'body-metrics', component: () => import('../views/BodyMetricView.vue'), meta: { title: '全部身体记录' } },
         { path: 'archives', component: () => import('../views/PlanArchivesView.vue'), meta: { title: '全部计划存档' } },
         { path: 'workout', component: () => import('../views/WorkoutView.vue'), meta: { title: '训练计划' } },
         { path: 'nutrition', component: () => import('../views/NutritionView.vue'), meta: { title: '饮食营养' } },
@@ -28,6 +44,9 @@ const router = createRouter({
         { path: 'knowledge', component: () => import('../views/KnowledgeView.vue'), meta: { title: '知识库管理', admin: true } },
         { path: 'admin/users', component: () => import('../views/AdminUsersView.vue'), meta: { title: '用户管理', admin: true } },
         { path: 'admin/exercises', component: () => import('../views/AdminExercisesView.vue'), meta: { title: '动作库管理', admin: true } },
+        { path: 'admin/ai', component: AdminAIFeaturesView, meta: { title: 'AI 功能管理', admin: true } },
+        { path: 'admin/ai/:feature', component: () => import('../views/AIFeaturesView.vue'), meta: { title: 'AI 功能详情', admin: true } },
+        { path: 'admin/analysis-configs', component: () => import('../views/AdminAnalysisConfigsView.vue'), meta: { title: '动作分析配置', admin: true } },
         { path: 'admin/notices', component: () => import('../views/AdminNoticesView.vue'), meta: { title: '消息管理', admin: true } },
       ],
     },
@@ -52,6 +71,9 @@ const router = createRouter({
         { path: 'admin/knowledge', component: () => import('../views/KnowledgeView.vue'), meta: { title: '知识库管理', admin: true } },
         { path: 'admin/users', component: () => import('../views/AdminUsersView.vue'), meta: { title: '用户管理', admin: true } },
         { path: 'admin/exercises', component: () => import('../views/AdminExercisesView.vue'), meta: { title: '动作库管理', admin: true } },
+        { path: 'admin/ai', component: () => import('../views/AIFeaturesView.vue'), meta: { title: 'AI 功能管理', admin: true } },
+        { path: 'admin/ai/:feature', component: () => import('../views/AIFeaturesView.vue'), meta: { title: 'AI 功能详情', admin: true } },
+        { path: 'admin/analysis-configs', component: () => import('../views/AdminAnalysisConfigsView.vue'), meta: { title: '动作分析配置', admin: true } },
         { path: 'admin/notices', component: () => import('../views/AdminNoticesView.vue'), meta: { title: '消息管理', admin: true } },
       ],
     },
@@ -92,8 +114,11 @@ router.beforeEach((to) => {
   }
 
   if (token) {
-    // 自动分流：手机访问PC路由 → 移动版；PC显式访问/m/路由 → 放行（便于开发调试与演示）
-    if (isMobile() && !to.path.startsWith('/m')) return '/m/home'
+    if (!isMobile() && isMobilePath(to.path)) {
+      return { path: desktopEquivalent(to.path), query: to.query, hash: to.hash }
+    }
+    // 手机访问 PC 路由时切换到对应移动页面
+    if (isMobile() && !isMobilePath(to.path)) return '/m/home'
     // 管理员专属页面
     if (to.meta.admin && localStorage.getItem('role') !== 'ADMIN') return '/dashboard'
   }

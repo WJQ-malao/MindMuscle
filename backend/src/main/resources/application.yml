@@ -24,8 +24,8 @@ spring:
         initialize-schema: true
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 20MB
+      max-file-size: 50MB
+      max-request-size: 55MB
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:localhost}:3306/fitness_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: ${MYSQL_USERNAME:root}
@@ -39,6 +39,9 @@ mybatis-plus:
   global-config:
     db-config:
       id-type: auto
+
+ai:
+  exercise-service-url: ${AI_EXERCISE_SERVICE_URL:http://localhost:8000}
 
 app:
   # 动作插图上传存储目录（上传后通过 /api/exercise-images/** 访问）

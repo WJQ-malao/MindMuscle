@@ -223,7 +223,8 @@ function enterSplash(nickname: string) {
     splash.leaving = true
   }, 1600)
   setTimeout(() => {
-    router.push(isMobile() ? '/m/home' : '/')
+    const isAdmin = localStorage.getItem('role') === 'ADMIN'
+    router.push(isMobile() ? (isAdmin ? '/m/admin' : '/m/home') : '/')
   }, 2050)
 }
 
@@ -478,8 +479,11 @@ function isMobile() {
   .brand { display: none; }
   /* 纵向flex中 百分比max-width 计算有兼容坑，窄屏改为撑满+上限的稳妥写法 */
   .panel { align-items: stretch; padding: 16px; }
-  .card { width: auto; max-width: 400px; margin: 0 auto; }
+  .card { width: 100%; max-width: 400px; margin: 0 auto; box-sizing: border-box; }
   .panel-foot { display: none; }
+  .card :deep(.el-form-item) { width: 100%; }
+  .card :deep(.el-input) { width: 100%; }
+  .card :deep(.el-input__wrapper) { min-height: 44px; box-sizing: border-box; }
   .card :deep(.el-input__inner) { font-size: 16px; }
   .card :deep(.el-input-number) { font-size: 16px; }
 }

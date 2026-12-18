@@ -40,15 +40,20 @@ public class ExerciseRecognitionService {
     private final ChatModel chatModel;
     private final ExerciseLibMapper exerciseLibMapper;
     private final ObjectMapper objectMapper;
+    private final SysConfigService sysConfigService;
 
     public ExerciseRecognitionService(ChatModel chatModel, ExerciseLibMapper exerciseLibMapper,
-                                      ObjectMapper objectMapper) {
+                                      ObjectMapper objectMapper, SysConfigService sysConfigService) {
         this.chatModel = chatModel;
         this.exerciseLibMapper = exerciseLibMapper;
         this.objectMapper = objectMapper;
+        this.sysConfigService = sysConfigService;
     }
 
     public ExerciseRecognitionResponse recognize(MultipartFile file) {
+        if (!sysConfigService.isExerciseAnalysisEnabled()) {
+            throw new IllegalStateException("动作识别功能暂时关闭，请联系管理员开启后再试");
+        }
         validate(file);
         try {
             ByteArrayResource image = new ByteArrayResource(file.getBytes());

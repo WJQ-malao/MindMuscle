@@ -9,6 +9,7 @@
           <el-menu-item index="/dashboard"><el-icon><DataLine /></el-icon>平台概览</el-menu-item>
           <el-menu-item index="/admin/users"><el-icon><User /></el-icon>用户管理</el-menu-item>
           <el-menu-item index="/admin/exercises"><el-icon><Aim /></el-icon>动作库管理</el-menu-item>
+          <el-menu-item index="/admin/ai"><el-icon><MagicStick /></el-icon>AI 功能管理</el-menu-item>
           <el-menu-item index="/admin/notices"><el-icon><Bell /></el-icon>消息管理</el-menu-item>
           <el-menu-item index="/knowledge"><el-icon><FolderOpened /></el-icon>知识库管理</el-menu-item>
         </template>
@@ -18,7 +19,6 @@
           <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon>AI 教练</el-menu-item>
           <el-menu-item index="/workout"><el-icon><Calendar /></el-icon>训练计划</el-menu-item>
           <el-menu-item index="/nutrition"><el-icon><Food /></el-icon>饮食营养</el-menu-item>
-          <el-menu-item index="/notices"><el-icon><Bell /></el-icon>消息中心</el-menu-item>
           <el-menu-item index="/metrics"><el-icon><Odometer /></el-icon>我的</el-menu-item>
         </template>
       </el-menu>

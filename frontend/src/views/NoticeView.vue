@@ -1,10 +1,7 @@
 <template>
   <div class="notice-page">
-    <div v-if="isMobile" class="back-row">
-      <el-button text @click="router.push('/m/profile')">
-        <el-icon><ArrowLeft /></el-icon>
-        返回我的
-      </el-button>
+    <div class="back-row">
+      <BackButton :to="isMobile ? '/m/profile' : '/metrics'" />
     </div>
 
     <div class="mm-page-header">
@@ -76,10 +73,12 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { noticeApi, type NoticeItem } from '../api'
+import BackButton from './BackButton.vue'
+import { isMobilePath } from '../utils/route'
 
 const route = useRoute()
 const router = useRouter()
-const isMobile = route.path.startsWith('/m')
+const isMobile = computed(() => isMobilePath(route.path))
 const loading = ref(false)
 const notices = ref<NoticeItem[]>([])
 const filter = ref<'ALL' | 'UNREAD'>('ALL')

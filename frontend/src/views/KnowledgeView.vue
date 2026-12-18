@@ -1,5 +1,6 @@
 <template>
   <div>
+    <AdminPageHeader title="知识库管理" description="上传、预览和维护供 AI 教练检索引用的健身知识文档。" />
     <el-card shadow="hover">
       <template #header>上传健身知识文档（入库后 AI 教练可检索引用）</template>
       <el-upload drag :auto-upload="false" :limit="1" accept=".pdf,.txt,.docx,.md"
@@ -12,13 +13,6 @@
                    @click="upload">
           {{ uploading ? '解析入库中…' : '开始入库' }}
         </el-button>
-        <!-- AI 教练总开关：关闭后所有用户发消息只收到提示，不调用大模型 -->
-        <div class="ai-coach-switch">
-          <span class="ai-coach-label">🤖 AI 教练</span>
-          <el-switch v-model="aiCoachEnabled" :loading="aiCoachLoading" inline-prompt
-                     active-text="开启" inactive-text="关闭" @change="toggleAiCoach" />
-          <span class="ai-coach-hint">{{ aiCoachEnabled ? '使用中，用户可正常对话' : '已关闭，用户发消息将收到"暂时关闭，请联系管理员"提示' }}</span>
-        </div>
       </div>
     </el-card>
 
@@ -28,11 +22,19 @@
         <el-table-column prop="fileName" label="文件名" min-width="220" show-overflow-tooltip />
         <el-table-column prop="chunkCount" label="切片数" width="100" />
         <el-table-column prop="createTime" label="入库时间" width="180" />
-        <el-table-column label="操作" width="180">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" text type="primary" @click="preview(row)">查看</el-button>
-            <el-button size="small" text type="primary" @click="download(row)">下载</el-button>
-            <el-button type="danger" size="small" text @click="remove(row)">删除</el-button>
+            <div class="file-actions">
+              <el-button size="small" text type="primary" @click="preview(row)">
+                <el-icon><View /></el-icon>查看
+              </el-button>
+              <el-button size="small" text type="primary" @click="download(row)">
+                <el-icon><Download /></el-icon>下载
+              </el-button>
+              <el-button type="danger" size="small" text @click="remove(row)">
+                <el-icon><Delete /></el-icon>删除
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -52,7 +54,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { knowledgeApi, adminApi, type KnowledgeFile } from '../api'
+import { knowledgeApi, type KnowledgeFile } from '../api'
+import AdminPageHeader from './AdminPageHeader.vue'
 
 const file = ref<File | null>(null)
 const files = ref<KnowledgeFile[]>([])
@@ -61,27 +64,6 @@ const uploading = ref(false)
 const previewVisible = ref(false)
 const previewLoading = ref(false)
 const previewData = ref<any>(null)
-const aiCoachEnabled = ref(true)
-const aiCoachLoading = ref(false)
-
-async function loadAiCoach() {
-  try {
-    const res: any = await adminApi.aiCoachStatus()
-    aiCoachEnabled.value = !!res.data?.enabled
-  } catch { /* 拦截器已提示 */ }
-}
-
-async function toggleAiCoach(enabled: boolean) {
-  aiCoachLoading.value = true
-  try {
-    const res: any = await adminApi.setAiCoach(enabled)
-    ElMessage.success(res.data || (enabled ? 'AI 教练已开启' : 'AI 教练已关闭'))
-  } catch {
-    aiCoachEnabled.value = !enabled
-  } finally {
-    aiCoachLoading.value = false
-  }
-}
 
 async function load() {
   loading.value = true
@@ -136,17 +118,14 @@ async function download(row: KnowledgeFile) {
   }
 }
 
-onMounted(() => {
-  load()
-  loadAiCoach()
-})
+onMounted(load)
 </script>
 
 <style scoped>
 .upload-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.ai-coach-switch { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-.ai-coach-label { font-size: 14px; font-weight: 600; }
-.ai-coach-hint { color: #909399; font-size: 12px; }
+.file-actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.file-actions :deep(.el-button) { margin: 0; padding: 0 4px; }
+.file-actions :deep(.el-icon) { margin-right: 3px; }
 .preview-text {
   max-height: 55vh;
   overflow: auto;

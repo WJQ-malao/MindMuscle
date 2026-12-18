@@ -18,6 +18,14 @@
         </div>
         <span class="arrow">›</span>
       </div>
+      <div class="admin-card" @click="$router.push('/m/admin/ai')">
+        <span class="icon">🤖</span>
+        <div class="info">
+          <div class="name">AI 功能管理</div>
+          <div class="desc">管理 AI 教练、动作识别、食物识别及动作分析配置</div>
+        </div>
+        <span class="arrow">›</span>
+      </div>
       <div class="admin-card" @click="$router.push('/m/admin/users')">
         <span class="icon">👥</span>
         <div class="info">

@@ -121,6 +121,23 @@
                     :day-of-week="Number(day)"
                     @close="pickerVisible = false" @finish="onBasketFinish" @apply="onPickerApply" />
 
+    <el-dialog v-model="recognitionProgressVisible" title="AI 正在分析" width="90%" style="max-width: 380px"
+               append-to-body :show-close="false" :close-on-click-modal="false" :close-on-press-escape="false">
+      <div class="exercise-progress-body">
+        <div v-if="recognitionPreview" class="progress-image-wrap">
+          <img :src="recognitionPreview" class="progress-image" alt="正在识别的动作或器械" />
+          <span class="scan-line" />
+        </div>
+        <div v-else class="progress-ai-icon">AI</div>
+        <div v-for="(step, index) in recognitionSteps" :key="step" class="progress-step"
+             :class="{ active: index === recognitionStep, done: index < recognitionStep }">
+          <span class="step-dot">{{ index < recognitionStep ? '✓' : index + 1 }}</span>
+          <span>{{ step }}</span>
+        </div>
+        <div class="progress-note">分析需要一些时间，请稍候，完成后会自动展示识别结果。</div>
+      </div>
+    </el-dialog>
+
     <!-- 拍照识别动作/器械，直接加入当天 -->
     <el-dialog v-model="recognitionVisible" title="AI 动作/器械识别" width="90%" style="max-width: 420px" append-to-body>
       <div class="recognition-body">
@@ -318,6 +335,10 @@ const addingRecognized = ref(false)
 const recognitionVisible = ref(false)
 const recognitionPreview = ref('')
 const recognitionResult = ref<any>(null)
+const recognitionProgressVisible = ref(false)
+const recognitionStep = ref(0)
+const recognitionSteps = ['正在读取并优化画面', '正在识别器械和动作', '正在匹配动作库', '正在整理识别结果']
+let recognitionProgressTimer: number | undefined
 const muscleGroups = ['胸', '背', '腿', '肩', '手臂', '核心', '有氧']
 const videoInput = ref<HTMLInputElement>()
 const videoElement = ref<HTMLVideoElement>()
@@ -727,14 +748,29 @@ async function onRecognizeFromToolbar(event: Event) {
 
 async function recognizeImage(file: File) {
   recognizing.value = true
+  recognitionStep.value = 0
+  recognitionProgressVisible.value = true
+  if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
+  recognitionPreview.value = URL.createObjectURL(file)
+  recognitionProgressTimer = window.setInterval(() => {
+    if (recognitionStep.value < recognitionSteps.length - 2) recognitionStep.value++
+  }, 1800)
   try {
     const compressed = await compressImage(file)
-    if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
+    const originalPreview = recognitionPreview.value
     recognitionPreview.value = URL.createObjectURL(compressed)
+    if (originalPreview) URL.revokeObjectURL(originalPreview)
+    recognitionStep.value = Math.max(recognitionStep.value, 1)
     const res: any = await exerciseApi.recognize(compressed)
+    recognitionStep.value = recognitionSteps.length - 1
     recognitionResult.value = res.data ?? null
+    await new Promise((resolve) => window.setTimeout(resolve, 250))
+    recognitionProgressVisible.value = false
     recognitionVisible.value = true
   } finally {
+    if (recognitionProgressTimer !== undefined) window.clearInterval(recognitionProgressTimer)
+    recognitionProgressTimer = undefined
+    recognitionProgressVisible.value = false
     recognizing.value = false
   }
 }
@@ -871,6 +907,7 @@ async function undoSet(item: WorkoutItem, setNo: number) {
 
 onBeforeUnmount(() => {
   clearPressTimer()
+  if (recognitionProgressTimer !== undefined) window.clearInterval(recognitionProgressTimer)
   videoCancelled = true
   if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop()
   else cleanupVideoRecorder()
@@ -927,6 +964,20 @@ onMounted(async () => {
 .recording-dot.active { background: #f56c6c; box-shadow: 0 0 0 4px rgba(245,108,108,.14); animation: recording-pulse 1s ease-in-out infinite alternate; }
 .video-recorder p { margin: 10px 0 0; color: #909399; font-size: 12px; line-height: 1.6; }
 @keyframes recording-pulse { from { opacity: .45; } to { opacity: 1; } }
+.exercise-progress-body { padding: 0 4px; }
+.progress-image-wrap { position: relative; width: fit-content; max-width: 100%; margin: 0 auto 16px; overflow: hidden; border-radius: 14px; background: #f0f2f7; }
+.progress-image { display: block; max-width: 100%; max-height: 180px; object-fit: contain; }
+.scan-line { position: absolute; left: 4%; right: 4%; top: 8%; height: 2px; border-radius: 999px; background: #79b8ff; box-shadow: 0 0 10px 2px rgba(64,158,255,.55); animation: scan-image 2s ease-in-out infinite alternate; }
+.progress-ai-icon { width: 58px; height: 58px; margin: 4px auto 18px; display: grid; place-items: center; border-radius: 18px; color: #fff; font-size: 21px; font-weight: 700; background: linear-gradient(135deg,#409eff,#7468f2); box-shadow: 0 8px 20px rgba(79,70,229,.2); animation: progress-pulse 1.2s infinite; }
+.progress-step { display: flex; align-items: center; gap: 10px; padding: 8px 0; color: #b0b5bf; font-size: 13px; transition: color .2s; }
+.progress-step.active { color: #409eff; font-weight: 600; }
+.progress-step.done { color: #67c23a; }
+.step-dot { width: 24px; height: 24px; flex: 0 0 24px; border-radius: 50%; background: #f0f2f5; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.progress-step.active .step-dot { background: #409eff; color: #fff; box-shadow: 0 0 0 4px rgba(64,158,255,.12); }
+.progress-step.done .step-dot { background: #67c23a; color: #fff; }
+.progress-note { margin-top: 12px; color: #9aa0aa; font-size: 12px; line-height: 1.6; text-align: center; }
+@keyframes scan-image { from { top: 8%; } to { top: 90%; } }
+@keyframes progress-pulse { 50% { transform: scale(1.07); } }
 .recognition-body { text-align: center; }
 .recognition-preview { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 12px; border-radius: 10px; }
 .recognized-name { font-size: 18px; font-weight: 700; color: #303645; }

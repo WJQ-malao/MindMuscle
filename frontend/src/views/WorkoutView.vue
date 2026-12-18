@@ -32,6 +32,11 @@
               <b>{{ fatigue.fatigueScore }}</b>
             </div>
           </el-tooltip>
+          <el-button v-if="currentPlan" plain :loading="recognizing" @click="recognizeInput?.click()">
+            <el-icon><Camera /></el-icon><span>拍照识别</span>
+          </el-button>
+          <input ref="recognizeInput" type="file" accept="image/jpeg,image/png,image/webp"
+                 class="recognize-input" @change="onRecognize" />
           <el-button v-if="currentPlan" plain @click="openArchiveDialog">存为模板</el-button>
           <!-- 按天维度: 当天有内容→编辑; 当天为空→添加动作(往现有计划补这一天); 无计划→创建计划容器 -->
           <el-button v-if="!currentPlan" type="primary" @click="openNewPlanPicker">创建计划</el-button>
@@ -93,6 +98,38 @@
     <ExercisePicker :visible="pickerVisible" :mode="pickerMode" :plan-id="currentPlanId"
                     :day-of-week="Number(day)"
                     @close="pickerVisible = false" @finish="onPickerFinish" @apply="onPickerApply" />
+
+    <el-dialog v-model="recognitionProgressVisible" title="AI 正在分析" width="420px"
+               :show-close="false" :close-on-click-modal="false" :close-on-press-escape="false">
+      <img v-if="recognitionPreview" :src="recognitionPreview" class="progress-preview" alt="正在识别的动作或器械" />
+      <div v-for="(step, index) in recognitionSteps" :key="step" class="progress-step"
+           :class="{ active: index === recognitionStep, done: index < recognitionStep }">
+        <span class="step-dot">{{ index < recognitionStep ? '✓' : index + 1 }}</span><span>{{ step }}</span>
+      </div>
+      <div class="progress-note">分析需要一些时间，完成后会自动展示识别结果。</div>
+    </el-dialog>
+
+    <el-dialog v-model="recognitionVisible" title="AI 动作/器械识别" width="520px" @close="clearRecognition">
+      <div class="recognition-result">
+        <img v-if="recognitionPreview" :src="recognitionPreview" class="recognition-preview" alt="待识别动作或器械" />
+        <div v-if="recognitionResult">
+          <div class="recognized-name">{{ recognitionResult.matchedExercise?.name || recognitionResult.name }}</div>
+          <div class="recognized-meta">
+            <el-tag>{{ recognitionResult.matchedExercise?.muscleGroup || recognitionResult.muscleGroup || '未识别肌群' }}</el-tag>
+            <el-tag type="info">{{ recognitionResult.matchedExercise?.equipment || recognitionResult.equipment || '未识别器械' }}</el-tag>
+            <span>置信度 {{ Math.round((recognitionResult.confidence || 0) * 100) }}%</span>
+          </div>
+          <div v-if="recognitionResult.note" class="recognition-note">{{ recognitionResult.note }}</div>
+          <div v-if="recognitionResult.alternatives?.length" class="recognition-note">相近动作：{{ recognitionResult.alternatives.join('、') }}</div>
+          <div class="recognition-tip">将添加到 {{ dayNames[Number(day)] }}，添加后可在当天计划中调整。</div>
+        </div>
+        <el-empty v-else description="未识别到健身动作或器械，请换一张清晰图片" :image-size="60" />
+      </div>
+      <template #footer>
+        <el-button @click="recognitionVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!recognitionResult?.name" :loading="addingRecognized" @click="confirmRecognized">加入当天动作</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="planInfoVisible" title="编辑计划信息" width="440px">
       <el-form label-width="90px">
@@ -167,9 +204,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { workoutApi, archiveApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../api'
+import { Camera } from '@element-plus/icons-vue'
+import { workoutApi, archiveApi, exerciseApi, type FatigueResult, type WorkoutItem, type WorkoutPlan } from '../api'
 import ExercisePicker, { type ApplyDiff, type BasketItem } from './ExercisePicker.vue'
 import { useDateMarks } from '../utils/useDateMarks'
 
@@ -238,6 +276,17 @@ const newPlanForm = reactive({ title: '', goal: '增肌', daysPerWeek: 4 })
 const planInfoVisible = ref(false)
 const planInfoSaving = ref(false)
 const planInfoForm = reactive({ dayTitle: '', goal: '增肌' })
+const recognizeInput = ref<HTMLInputElement>()
+const recognizing = ref(false)
+const addingRecognized = ref(false)
+const recognitionVisible = ref(false)
+const recognitionProgressVisible = ref(false)
+const recognitionPreview = ref('')
+const recognitionResult = ref<any>(null)
+const recognitionStep = ref(0)
+const recognitionSteps = ['正在读取并优化画面', '正在识别器械和动作', '正在匹配动作库', '正在整理识别结果']
+let recognitionProgressTimer: number | undefined
+const muscleGroups = ['胸', '背', '腿', '肩', '手臂', '核心', '有氧']
 
 const checkinVisible = ref(false)
 const checkinSaving = ref(false)
@@ -450,6 +499,96 @@ async function savePlan() {
   }
 }
 
+async function onRecognize(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.warning('原始图片不能超过 20MB')
+    return
+  }
+  recognizing.value = true
+  recognitionStep.value = 0
+  recognitionProgressVisible.value = true
+  recognitionProgressTimer = window.setInterval(() => {
+    if (recognitionStep.value < recognitionSteps.length - 2) recognitionStep.value++
+  }, 1800)
+  try {
+    const compressed = await compressRecognitionImage(file)
+    if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
+    recognitionPreview.value = URL.createObjectURL(compressed)
+    recognitionStep.value = Math.max(recognitionStep.value, 1)
+    const res: any = await exerciseApi.recognize(compressed)
+    recognitionResult.value = res.data ?? null
+    recognitionStep.value = recognitionSteps.length - 1
+    await new Promise((resolve) => window.setTimeout(resolve, 250))
+    recognitionProgressVisible.value = false
+    recognitionVisible.value = true
+  } catch (error) {
+    console.error(error)
+  } finally {
+    if (recognitionProgressTimer !== undefined) window.clearInterval(recognitionProgressTimer)
+    recognitionProgressTimer = undefined
+    recognitionProgressVisible.value = false
+    recognizing.value = false
+  }
+}
+
+async function compressRecognitionImage(file: File): Promise<File> {
+  const source = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('当前浏览器不支持图片压缩')
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+    if (!blob) throw new Error('图片压缩失败')
+    return new File([blob], 'exercise.jpg', { type: 'image/jpeg' })
+  } finally {
+    URL.revokeObjectURL(source)
+  }
+}
+
+async function confirmRecognized() {
+  const result = recognitionResult.value
+  if (!currentPlanId.value || !result?.name) return
+  const matched = result.matchedExercise
+  const rawGroup = matched?.muscleGroup || result.muscleGroup
+  const muscleGroup = muscleGroups.includes(rawGroup) ? rawGroup : '核心'
+  const isAerobic = muscleGroup === '有氧'
+  addingRecognized.value = true
+  try {
+    await workoutApi.addItem(currentPlanId.value, {
+      exerciseName: matched?.name || String(result.name).trim(),
+      muscleGroup,
+      dayOfWeek: Number(day.value),
+      sets: isAerobic ? 1 : 4,
+      reps: isAerobic ? 30 : 10,
+      weightKg: null,
+    })
+    ElMessage.success('已加入当天动作')
+    recognitionVisible.value = false
+    await loadItems()
+    await loadFatigue()
+    loadMarkedDates(pickedDate.value)
+  } finally {
+    addingRecognized.value = false
+  }
+}
+
+function clearRecognition() {
+  recognitionResult.value = null
+  if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
+  recognitionPreview.value = ''
+}
+
 // ---- 存为模板（计划存档） ----
 
 const archiveVisible = ref(false)
@@ -511,6 +650,11 @@ async function undoSet(row: WorkoutItem, setNo: number) {
   ElMessage.success('已撤销该组')
   await loadChecked()
 }
+
+onBeforeUnmount(() => {
+  if (recognitionProgressTimer !== undefined) window.clearInterval(recognitionProgressTimer)
+  if (recognitionPreview.value) URL.revokeObjectURL(recognitionPreview.value)
+})
 
 onMounted(async () => {
   await Promise.all([load(), loadMarkedDates(pickedDate.value)])
@@ -587,4 +731,23 @@ onMounted(async () => {
 .fatigue-pill.medium b { color: #e6a23c; }
 .fatigue-pill.high { background: #fef0f0; color: #b34a4f; }
 .fatigue-pill.high b { color: #f56c6c; }
+.toolbar-right { flex-wrap: wrap; align-items: center; }
+.toolbar-right :deep(.el-button) { margin-left: 0; }
+.toolbar-right :deep(.el-icon) { margin-right: 4px; }
+.recognize-input { display: none; }
+.progress-preview { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 14px; border-radius: 12px; object-fit: contain; }
+.progress-step { display: flex; align-items: center; gap: 10px; padding: 8px 0; color: #b0b5bf; font-size: 13px; }
+.progress-step.active { color: #409eff; font-weight: 600; }
+.progress-step.done { color: #67c23a; }
+.step-dot { width: 24px; height: 24px; flex: 0 0 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #f0f2f5; font-size: 12px; }
+.progress-step.active .step-dot { background: #409eff; color: #fff; box-shadow: 0 0 0 4px rgba(64,158,255,.12); }
+.progress-step.done .step-dot { background: #67c23a; color: #fff; }
+.progress-note { margin-top: 12px; color: #9aa0aa; font-size: 12px; text-align: center; }
+.recognition-result { text-align: center; }
+.recognition-preview { display: block; max-width: 100%; max-height: 260px; margin: 0 auto 14px; border-radius: 12px; object-fit: contain; }
+.recognized-name { color: #303645; font-size: 20px; font-weight: 700; }
+.recognized-meta { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.recognized-meta > span { color: #909399; font-size: 12px; }
+.recognition-note { margin-top: 10px; color: #606266; font-size: 13px; line-height: 1.7; text-align: left; }
+.recognition-tip { margin-top: 12px; color: #909399; font-size: 12px; }
 </style>

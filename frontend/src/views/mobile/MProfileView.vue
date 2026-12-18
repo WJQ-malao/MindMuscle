@@ -1,6 +1,6 @@
 <template>
-  <div>
-    <el-card shadow="never" class="user-card">
+  <div :class="{ 'profile-desktop': !isMobile }">
+    <el-card v-if="isMobile" shadow="never" class="user-card">
       <div class="user-info">
         <div class="avatar" role="button" title="点击更换头像" @click="avatarUpload?.open()">
           <img v-if="avatarUrl" :src="avatarUrl" alt="用户头像" />
@@ -12,10 +12,10 @@
         </div>
       </div>
     </el-card>
-    <div class="avatar-tip">点击头像可更换</div>
-    <AvatarUpload ref="avatarUpload" @updated="avatarUrl = $event" />
+    <div v-if="isMobile" class="avatar-tip">点击头像可更换</div>
+    <AvatarUpload v-if="isMobile" ref="avatarUpload" @updated="avatarUrl = $event" />
 
-    <el-card shadow="never" class="notice-card" @click="router.push('/m/notices')">
+    <el-card shadow="never" class="notice-card" @click="router.push(isMobile ? '/m/notices' : '/notices')">
       <div class="notice-row">
         <span class="notice-icon">📩</span>
         <div class="notice-info">
@@ -46,7 +46,7 @@
       </div>
       <el-empty v-else :image-size="50" description="暂无记录，点右上角记录第一条吧" />
       <div class="view-all-row">
-        <el-button text type="primary" @click="router.push('/m/metrics')">查看全部记录 →</el-button>
+        <el-button text type="primary" @click="router.push(isMobile ? '/m/metrics' : '/body-metrics')">查看全部记录 →</el-button>
       </div>
     </el-card>
 
@@ -75,7 +75,7 @@
 
     <PlanArchivePanel style="margin-top: 12px" />
 
-    <el-button size="large" round style="width: 100%; margin-top: 16px" @click="logout">
+    <el-button v-if="isMobile" size="large" round style="width: 100%; margin-top: 16px" @click="logout">
       退出登录
     </el-button>
   </div>
@@ -84,12 +84,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { metricApi, noticeApi, type BodyMetric } from '../../api'
 import PlanArchivePanel from '../PlanArchivePanel.vue'
 import AvatarUpload from '../AvatarUpload.vue'
+import { isMobilePath } from '../../utils/route'
 
+const route = useRoute()
 const router = useRouter()
+const isMobile = computed(() => isMobilePath(route.path))
 const nickname = ref(localStorage.getItem('nickname') || '用户')
 // 老会话可能没存 username，退回用昵称展示
 const username = ref(localStorage.getItem('username') || nickname.value)
@@ -149,6 +152,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.profile-desktop { width: 100%; max-width: 1100px; margin: 0 auto; }
 .user-card { border-radius: 12px; margin-bottom: 12px; }
 .notice-card { border-radius: 12px; margin-bottom: 12px; cursor: pointer; }
 .notice-row { display: flex; align-items: center; gap: 12px; }

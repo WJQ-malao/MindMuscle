@@ -35,15 +35,20 @@ public class FoodRecognitionService {
     private final ChatModel chatModel;
     private final NutritionService nutritionService;
     private final ObjectMapper objectMapper;
+    private final SysConfigService sysConfigService;
 
     public FoodRecognitionService(ChatModel chatModel, NutritionService nutritionService,
-                                  ObjectMapper objectMapper) {
+                                  ObjectMapper objectMapper, SysConfigService sysConfigService) {
         this.chatModel = chatModel;
         this.nutritionService = nutritionService;
         this.objectMapper = objectMapper;
+        this.sysConfigService = sysConfigService;
     }
 
     public FoodRecognitionResponse recognize(MultipartFile file) {
+        if (!sysConfigService.isFoodRecognitionEnabled()) {
+            throw new IllegalStateException("食物识别功能暂时关闭，请联系管理员开启后再试");
+        }
         validate(file);
         try {
             ByteArrayResource image = new ByteArrayResource(file.getBytes());

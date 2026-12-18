@@ -13,6 +13,7 @@ import com.fitness.ai.mapper.CheckinMapper;
 import com.fitness.ai.mapper.BodyMetricMapper;
 import com.fitness.ai.mapper.CustomFoodMapper;
 import com.fitness.ai.mapper.DietRecordMapper;
+import com.fitness.ai.mapper.ExerciseAnalysisResultMapper;
 import com.fitness.ai.mapper.KnowledgeFileMapper;
 import com.fitness.ai.mapper.NoticeMapper;
 import com.fitness.ai.mapper.NutritionGoalMapper;
@@ -66,6 +67,7 @@ public class AdminController {
     private final DietRecordMapper dietRecordMapper;
     private final NutritionGoalMapper nutritionGoalMapper;
     private final CustomFoodMapper customFoodMapper;
+    private final ExerciseAnalysisResultMapper analysisResultMapper;
     private final UserNoticeMapper userNoticeMapper;
     private final NoticeMapper noticeMapper;
     private final SysConfigService sysConfigService;
@@ -78,6 +80,7 @@ public class AdminController {
                            UserRoleMapper userRoleMapper, SysRoleMapper roleMapper,
                            WorkoutDayTitleMapper dayTitleMapper, DietRecordMapper dietRecordMapper,
                            NutritionGoalMapper nutritionGoalMapper, CustomFoodMapper customFoodMapper,
+                           ExerciseAnalysisResultMapper analysisResultMapper,
                            UserNoticeMapper userNoticeMapper, NoticeMapper noticeMapper,
                            SysConfigService sysConfigService) {
         this.userMapper = userMapper;
@@ -94,6 +97,7 @@ public class AdminController {
         this.dietRecordMapper = dietRecordMapper;
         this.nutritionGoalMapper = nutritionGoalMapper;
         this.customFoodMapper = customFoodMapper;
+        this.analysisResultMapper = analysisResultMapper;
         this.userNoticeMapper = userNoticeMapper;
         this.noticeMapper = noticeMapper;
         this.sysConfigService = sysConfigService;
@@ -111,6 +115,32 @@ public class AdminController {
         boolean enabled = Boolean.TRUE.equals(body.get("enabled"));
         sysConfigService.setAiCoachEnabled(enabled);
         return Result.ok(enabled ? "AI 教练已开启" : "AI 教练已关闭");
+    }
+
+    @GetMapping("/config/ai-features")
+    public Result<Map<String, Boolean>> aiFeatures() {
+        return Result.ok(sysConfigService.aiFeatures());
+    }
+
+    @PutMapping("/config/ai-features/{feature}")
+    public Result<String> setAiFeature(@PathVariable String feature, @RequestBody Map<String, Boolean> body) {
+        boolean enabled = Boolean.TRUE.equals(body.get("enabled"));
+        String name = switch (feature) {
+            case "coach" -> {
+                sysConfigService.setAiCoachEnabled(enabled);
+                yield "AI 教练";
+            }
+            case "exercise" -> {
+                sysConfigService.setExerciseAnalysisEnabled(enabled);
+                yield "动作识别";
+            }
+            case "food" -> {
+                sysConfigService.setFoodRecognitionEnabled(enabled);
+                yield "食物识别";
+            }
+            default -> throw new IllegalArgumentException("未知的 AI 功能");
+        };
+        return Result.ok(name + (enabled ? "已开启" : "已关闭"));
     }
 
     /** 平台概览：核心指标 + 最近注册用户 */
@@ -299,6 +329,8 @@ public class AdminController {
                 .eq(com.fitness.ai.entity.NutritionGoal::getUserId, userId));
         customFoodMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.CustomFood>()
                 .eq(com.fitness.ai.entity.CustomFood::getUserId, userId));
+        analysisResultMapper.delete(new LambdaQueryWrapper<com.fitness.ai.entity.ExerciseAnalysisResult>()
+                .eq(com.fitness.ai.entity.ExerciseAnalysisResult::getUserId, userId));
         deleteNotices(userId);
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, userId));
         userMapper.deleteById(userId);

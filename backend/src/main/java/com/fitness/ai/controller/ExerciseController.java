@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fitness.ai.common.Result;
 import com.fitness.ai.dto.ExerciseRecognitionResponse;
 import com.fitness.ai.dto.ExerciseUpsertRequest;
+import com.fitness.ai.entity.ExerciseAnalysisConfig;
 import com.fitness.ai.entity.ExerciseLib;
+import com.fitness.ai.mapper.ExerciseAnalysisConfigMapper;
 import com.fitness.ai.mapper.ExerciseLibMapper;
 import com.fitness.ai.service.ExerciseRecognitionService;
 import com.fitness.ai.security.RequireRole;
 import jakarta.validation.Valid;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,15 +37,18 @@ import java.util.UUID;
 public class ExerciseController {
 
     private final ExerciseLibMapper exerciseLibMapper;
+    private final ExerciseAnalysisConfigMapper analysisConfigMapper;
     private final ExerciseRecognitionService exerciseRecognitionService;
 
     /** 插图存储目录，见 app.exercise-images.dir */
     private final Path storeDir;
 
     public ExerciseController(ExerciseLibMapper exerciseLibMapper,
+                              ExerciseAnalysisConfigMapper analysisConfigMapper,
                               ExerciseRecognitionService exerciseRecognitionService,
                               @Value("${app.exercise-images.dir:./exercise-images}") String storeDir) {
         this.exerciseLibMapper = exerciseLibMapper;
+        this.analysisConfigMapper = analysisConfigMapper;
         this.exerciseRecognitionService = exerciseRecognitionService;
         this.storeDir = Path.of(storeDir).toAbsolutePath().normalize();
     }
@@ -83,6 +89,7 @@ public class ExerciseController {
     /** 编辑动作（仅管理员） */
     @PutMapping("/{id}")
     @RequireRole("ADMIN")
+    @Transactional
     public Result<ExerciseLib> update(@PathVariable Long id, @Valid @RequestBody ExerciseUpsertRequest request) {
         validateEquipment(request);
         ExerciseLib exercise = exerciseLibMapper.selectById(id);
@@ -96,6 +103,13 @@ public class ExerciseController {
         }
         apply(exercise, request);
         exerciseLibMapper.updateById(exercise);
+        ExerciseAnalysisConfig analysisConfig = analysisConfigMapper.selectOne(
+                new LambdaQueryWrapper<ExerciseAnalysisConfig>()
+                        .eq(ExerciseAnalysisConfig::getExerciseId, id));
+        if (analysisConfig != null) {
+            analysisConfig.setExerciseName(exercise.getName());
+            analysisConfigMapper.updateById(analysisConfig);
+        }
         return Result.ok(exercise);
     }
 
@@ -126,10 +140,13 @@ public class ExerciseController {
     /** 删除动作（仅管理员）。训练项仅存动作名字符串，无外键关联，删除不影响历史计划 */
     @DeleteMapping("/{id}")
     @RequireRole("ADMIN")
+    @Transactional
     public Result<String> delete(@PathVariable Long id) {
         if (exerciseLibMapper.deleteById(id) == 0) {
             throw new IllegalArgumentException("动作不存在");
         }
+        analysisConfigMapper.delete(new LambdaQueryWrapper<ExerciseAnalysisConfig>()
+                .eq(ExerciseAnalysisConfig::getExerciseId, id));
         return Result.ok("已删除");
     }
 

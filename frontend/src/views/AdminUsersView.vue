@@ -1,12 +1,9 @@
 <template>
   <div>
+    <AdminPageHeader title="用户管理" description="查看用户列表，调整角色权限及用户数据。">
+      <template #actions><el-button @click="load">刷新</el-button></template>
+    </AdminPageHeader>
     <el-card shadow="hover">
-      <template #header>
-        <div class="header">
-          <span>👥 用户管理</span>
-          <el-button size="small" @click="load">刷新</el-button>
-        </div>
-      </template>
       <el-table :data="rows" v-loading="loading" stripe>
         <el-table-column v-if="!isMobile" prop="id" label="ID" width="70" />
         <el-table-column prop="username" label="用户名" min-width="120" />
@@ -107,6 +104,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { adminApi } from '../api'
+import AdminPageHeader from './AdminPageHeader.vue'
 
 interface AdminUser {
   id: number

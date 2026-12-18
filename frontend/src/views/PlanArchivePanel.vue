@@ -48,6 +48,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { archiveApi, type ArchiveItemPayload, type PlanArchive } from '../api'
 import ExercisePicker from './ExercisePicker.vue'
+import { isMobilePath } from '../utils/route'
 
 const rows = ref<PlanArchive[]>([])
 const props = withDefaults(defineProps<{ limit?: number; showViewAll?: boolean }>(), {
@@ -56,7 +57,7 @@ const props = withDefaults(defineProps<{ limit?: number; showViewAll?: boolean }
 const route = useRoute()
 const router = useRouter()
 const visibleRows = computed(() => props.limit > 0 ? rows.value.slice(0, props.limit) : rows.value)
-const allArchivesPath = computed(() => route.path.startsWith('/m') ? '/m/archives' : '/archives')
+const allArchivesPath = computed(() => isMobilePath(route.path) ? '/m/archives' : '/archives')
 const renameVisible = ref(false)
 const renameValue = ref('')
 const renameTarget = ref<PlanArchive>()

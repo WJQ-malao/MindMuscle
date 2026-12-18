@@ -190,6 +190,9 @@ export const adminApi = {
   /** AI 教练开关：管理员在知识库管理页控制，关闭后用户发消息只收到提示 */
   aiCoachStatus: () => request.get('/admin/config/ai-coach'),
   setAiCoach: (enabled: boolean) => request.put('/admin/config/ai-coach', { enabled }),
+  aiFeatures: () => request.get('/admin/config/ai-features'),
+  setAiFeature: (feature: 'coach' | 'exercise' | 'food', enabled: boolean) =>
+    request.put(`/admin/config/ai-features/${feature}`, { enabled }),
   notices: (): Promise<any> => request.get('/admin/notices'),
   sendNotice: (data: {
     title: string
@@ -335,6 +338,65 @@ export const exerciseApi = {
     form.append('file', file)
     return request.post('/exercises/upload-image', form)
   },
+}
+
+export interface SupportedExercise {
+  exerciseId: number | null
+  code: string
+  name: string
+  recommendedView?: string
+}
+
+export interface AnalysisRule {
+  metric: string
+  operator: '>' | '>=' | '<' | '<='
+  threshold: number
+  message: string
+  deduct: number
+}
+
+export interface ExerciseAnalysisConfig {
+  id: number
+  exerciseId: number | null
+  exerciseCode: string
+  exerciseName: string
+  algorithm: 'JOINT_ANGLE_CYCLE' | 'OPEN_CLOSE_CYCLE' | 'HOLD_DURATION' | 'ROTATION_CYCLE' | 'ALTERNATING_CYCLE' | 'STEP_CYCLE' | 'DISPLACEMENT_CYCLE'
+  paramsJson: string
+  rulesJson: string
+  status: 'ENABLED' | 'DISABLED'
+  source: 'SYSTEM' | 'DEEPSEEK' | 'MANUAL'
+  ruleVersion: number
+  recommendedView?: string
+  updateTime?: string
+}
+
+export interface AnalysisConfigPayload {
+  algorithm: 'JOINT_ANGLE_CYCLE' | 'OPEN_CLOSE_CYCLE' | 'HOLD_DURATION' | 'ROTATION_CYCLE' | 'ALTERNATING_CYCLE' | 'STEP_CYCLE' | 'DISPLACEMENT_CYCLE'
+  params: Record<string, string | number>
+  rules: AnalysisRule[]
+  status: 'ENABLED' | 'DISABLED'
+  recommendedView: string
+}
+
+export const exerciseAnalysisApi = {
+  analyze: (file: File, exercise: string): Promise<any> => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('exercise', exercise)
+    return request.post('/exercise-analysis', form, { timeout: 180000 })
+  },
+  list: (): Promise<any> => request.get('/exercise-analysis'),
+  supported: (): Promise<any> => request.get('/exercise-analysis/supported'),
+}
+
+export const adminExerciseAnalysisApi = {
+  list: (): Promise<any> => request.get('/admin/exercise-analysis-configs'),
+  create: (exerciseId: number, data: AnalysisConfigPayload): Promise<any> =>
+    request.post(`/admin/exercise-analysis-configs/exercises/${exerciseId}`, data),
+  generate: (exerciseId: number): Promise<any> =>
+    request.post(`/admin/exercise-analysis-configs/exercises/${exerciseId}/generate`, null, { timeout: 120000 }),
+  update: (id: number, data: AnalysisConfigPayload): Promise<any> =>
+    request.put(`/admin/exercise-analysis-configs/${id}`, data),
 }
 
 export const knowledgeApi = {

@@ -1,10 +1,7 @@
 <template>
   <div class="metabolism-page">
     <div class="back-row">
-      <el-button text @click="goBack">
-        <el-icon><ArrowLeft /></el-icon>
-        返回饮食营养
-      </el-button>
+      <BackButton @click="goBack" />
     </div>
 
     <div class="mm-page-header">
@@ -103,10 +100,12 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { nutritionApi, userApi, type CalorieBudget } from '../api'
+import BackButton from './BackButton.vue'
+import { isMobilePath } from '../utils/route'
 
 const route = useRoute()
 const router = useRouter()
-const isMobile = computed(() => route.path.startsWith('/m'))
+const isMobile = computed(() => isMobilePath(route.path))
 const returnPath = computed(() => (isMobile.value ? '/m/nutrition' : '/nutrition'))
 
 const activityOptions = [

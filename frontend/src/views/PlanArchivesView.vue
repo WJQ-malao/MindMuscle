@@ -1,7 +1,7 @@
 <template>
   <div class="archives-page">
     <div class="back-row">
-      <el-button text @click="goBack"><el-icon><ArrowLeft /></el-icon>返回个人中心</el-button>
+      <BackButton @click="goBack" />
     </div>
     <div class="archives-hero">
       <div class="hero-overline">WORKOUT COLLECTION</div>
@@ -17,10 +17,12 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PlanArchivePanel from './PlanArchivePanel.vue'
+import BackButton from './BackButton.vue'
+import { isMobilePath } from '../utils/route'
 
 const route = useRoute()
 const router = useRouter()
-const returnPath = computed(() => route.path.startsWith('/m') ? '/m/profile' : '/metrics')
+const returnPath = computed(() => isMobilePath(route.path) ? '/m/profile' : '/metrics')
 function goBack() {
   router.push(returnPath.value)
 }

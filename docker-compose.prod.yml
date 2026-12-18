@@ -51,6 +51,9 @@ services:
       - ./发版/2026-12-08/20261208130000_nutrition_goal_history.sql:/docker-entrypoint-initdb.d/19_nutrition_goal_history.sql:ro
       - ./发版/2026-12-14/20261214100000_custom_food.sql:/docker-entrypoint-initdb.d/20_custom_food.sql:ro
       - ./发版/2026-12-14/20261214120000_workout_day_title.sql:/docker-entrypoint-initdb.d/21_workout_day_title.sql:ro
+      - ./发版/2026-12-15/20261215180000_exercise_analysis.sql:/docker-entrypoint-initdb.d/22_exercise_analysis.sql:ro
+      - ./发版/2026-12-16/20261216140000_exercise_analysis_config.sql:/docker-entrypoint-initdb.d/23_exercise_analysis_config.sql:ro
+      - ./发版/2026-12-18/20261218090000_ai_feature_switches.sql:/docker-entrypoint-initdb.d/24_ai_feature_switches.sql:ro
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p$${MYSQL_ROOT_PASSWORD}"]
@@ -74,6 +77,19 @@ services:
       start_period: 15s
     restart: unless-stopped
 
+  ai-service:
+    build: ./ai-service
+    container_name: fitness-ai-service
+    environment:
+      PYTHONUNBUFFERED: 1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
   backend:
     build: ./backend
     container_name: fitness-backend
@@ -84,6 +100,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 或环境中设置 MYSQL_PASSWORD}
       QDRANT_HOST: qdrant
       QDRANT_PORT: 6334
+      AI_EXERCISE_SERVICE_URL: http://ai-service:8000
       # ===== 以下为机密项，必须用真实值替换（建议写入服务器上的 .env 文件） =====
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?请设置 DEEPSEEK_API_KEY}
       SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:?请设置 SILICONFLOW_API_KEY}
@@ -100,6 +117,8 @@ services:
       mysql:
         condition: service_healthy
       qdrant:
+        condition: service_healthy
+      ai-service:
         condition: service_healthy
     restart: unless-stopped
 

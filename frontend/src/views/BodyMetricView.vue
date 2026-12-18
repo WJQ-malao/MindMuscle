@@ -1,7 +1,7 @@
 <template>
   <div>
-    <div v-if="isMobile" class="back-row">
-      <el-button text @click="router.push('/m/profile')">← 返回个人中心</el-button>
+    <div class="back-row">
+      <BackButton :to="isMobile ? '/m/profile' : '/metrics'" />
     </div>
     <div class="mm-page-header">
       <h2>身体数据</h2>
@@ -51,16 +51,18 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { metricApi, type BodyMetric } from '../api'
+import BackButton from './BackButton.vue'
+import { isMobilePath } from '../utils/route'
 import PlanArchivePanel from './PlanArchivePanel.vue'
 
 const rows = ref<BodyMetric[]>([])
 const route = useRoute()
 const router = useRouter()
-const isMobile = route.path.startsWith('/m')
+const isMobile = computed(() => isMobilePath(route.path))
 const loading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)

@@ -1,18 +1,12 @@
 <template>
   <div>
-    <el-card shadow="hover">
-      <template #header>
-        <div class="header">
-          <div>
-            <span class="title">📨 消息管理</span>
-            <span class="sub">发送站内消息并查看发送日志</span>
-          </div>
-          <div class="actions">
-            <el-button size="small" @click="loadLogs">刷新</el-button>
-            <el-button type="primary" size="small" @click="openSend">发送消息</el-button>
-          </div>
-        </div>
+    <AdminPageHeader title="消息管理" description="发送站内消息并查看发送与已读日志。">
+      <template #actions>
+        <el-button @click="loadLogs">刷新</el-button>
+        <el-button type="primary" @click="openSend">发送消息</el-button>
       </template>
+    </AdminPageHeader>
+    <el-card shadow="hover">
 
       <el-table :data="logs" v-loading="loading" stripe>
         <el-table-column prop="title" label="标题" min-width="170">
@@ -96,6 +90,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { adminApi, type AdminNotice } from '../api'
+import AdminPageHeader from './AdminPageHeader.vue'
 
 interface AdminUser {
   id: number

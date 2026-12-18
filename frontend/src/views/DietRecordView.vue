@@ -1,10 +1,7 @@
 <template>
   <div class="diet-picker-page">
     <div class="back-row">
-      <el-button text @click="goBack">
-        <el-icon><ArrowLeft /></el-icon>
-        返回饮食营养
-      </el-button>
+      <BackButton @click="goBack" />
     </div>
 
     <div class="mm-page-header">
@@ -196,6 +193,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { dietApi, foodApi, type DietRecord, type FoodItem, type FoodRecognitionItem } from '../api'
 import { useDateMarks } from '../utils/useDateMarks'
 import FoodRecognitionEntry from './FoodRecognitionEntry.vue'
+import BackButton from './BackButton.vue'
+import { isMobilePath } from '../utils/route'
 
 interface BasketFood {
   uid: number
@@ -205,8 +204,8 @@ interface BasketFood {
 
 const route = useRoute()
 const router = useRouter()
-const isMobile = route.path.startsWith('/m')
-const returnPath = isMobile ? '/m/nutrition' : '/nutrition'
+const isMobile = computed(() => isMobilePath(route.path))
+const returnPath = computed(() => isMobile.value ? '/m/nutrition' : '/nutrition')
 
 const mealOptions = [
   { value: 'ALL', label: '全部' },
@@ -362,7 +361,7 @@ function removeItem(uid: number) {
 }
 
 function goBack() {
-  router.push({ path: returnPath, query: { date: recordDate.value } })
+  router.push({ path: returnPath.value, query: { date: recordDate.value } })
 }
 
 function selectMeal(value: string) {
@@ -453,7 +452,7 @@ async function saveAll() {
       })
     }
     ElMessage.success(`已记录 ${basket.value.length} 项饮食`)
-    router.push({ path: returnPath, query: { date: recordDate.value } })
+    router.push({ path: returnPath.value, query: { date: recordDate.value } })
   } finally {
     saving.value = false
   }
