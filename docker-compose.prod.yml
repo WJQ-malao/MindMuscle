@@ -4,7 +4,7 @@
 #   - MySQL 改为容器，首次启动自动执行 发版/ 下全部 SQL 脚本
 #   - 向量库用 Qdrant 单容器（默认），替代原 Milvus + etcd + MinIO 三件套，
 #     2核4G 服务器即可跑全套（原方案需 4核8G）
-#   - 新增 backend 与 frontend(Nginx) 两个服务，对外只暴露 80 端口
+#   - 新增 backend 与 frontend(Nginx) 两个服务，前端映射到本机 127.0.0.1:8080，由宿主机 Nginx 统一对外提供 80/443
 #   - 如需切回 Milvus：backend 环境加 VECTOR_STORE_TYPE=milvus，
 #     并把本文件中的 qdrant 服务换回 Milvus 三件套编排（git 历史可找回）
 #
@@ -126,8 +126,8 @@ services:
     build: ./frontend
     container_name: fitness-frontend
     ports:
-      # 对外入口：http://域名 或 http://服务器IP
-      - "80:80"
+      # 仅本机访问，由宿主机 Nginx 反代（mindmuscle.wjqblog.cn → 127.0.0.1:8080）
+      - "127.0.0.1:8080:80"
     depends_on:
       - backend
     restart: unless-stopped
