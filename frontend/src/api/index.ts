@@ -345,6 +345,8 @@ export interface SupportedExercise {
   code: string
   name: string
   recommendedView?: string
+  enabled?: boolean
+  muscleGroup?: string
 }
 
 export interface AnalysisRule {

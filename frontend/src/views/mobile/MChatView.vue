@@ -15,10 +15,10 @@
         <div class="bubble" :class="{ thinking: m.thinking, 'media-bubble': m.attachment }">
           <span v-if="m.content">{{ m.content }}</span>
           <div v-if="m.action" class="action-confirmation">
-            <el-select v-model="m.action.exercise" :disabled="m.action.busy" @change="onExerciseChange(m.action)">
-              <el-option v-for="item in exerciseOptions" :key="item.code" :label="item.name" :value="item.code" />
+            <el-select v-model="m.action.exercise" :disabled="m.action.busy" filterable placeholder="搜索或选择动作" @change="onExerciseChange(m.action)">
+              <el-option v-for="item in exerciseOptions" :key="item.code" :label="item.enabled === false ? `${item.name}（暂不可分析）` : item.name" :value="item.code" :disabled="item.enabled === false" />
             </el-select>
-            <el-button type="primary" :loading="m.action.busy" @click="analyzeVideo(m)">确认并开始分析</el-button>
+            <el-button type="primary" :loading="m.action.busy" :disabled="!m.action.exercise" @click="analyzeVideo(m)">确认并开始分析</el-button>
           </div>
           <div v-if="m.attachment" class="sent-attachment">
             <img v-if="m.attachment.kind === 'image'" :src="m.attachment.url" class="sent-image" alt="发送的动作图片" />
@@ -82,7 +82,7 @@
     </Transition>
 
     <el-dialog v-model="actionDialogVisible" title="确认分析动作" width="90%" style="max-width: 420px"
-               :show-close="false" :close-on-click-modal="false" :close-on-press-escape="false">
+               :show-close="actionDialogMode !== 'loading'" :close-on-click-modal="false" :close-on-press-escape="false" @close="onActionDialogClose">
       <div v-if="actionDialogMode === 'loading'" class="action-loading">
         <el-icon class="is-loading"><Loading /></el-icon>
         <p>正在读取视频画面并识别动作，请稍候…</p>
@@ -98,19 +98,23 @@
         <p class="action-default-note">当前支持：{{ supportedExerciseNames }}。你可以改选其中一种，或重新上传对应视频。</p>
       </div>
       <div v-else class="action-manual">
-        <p>请选择本次要分析的动作：</p>
-        <p class="action-default-note">自动识别未确认动作，当前默认选中“{{ actionMessage?.action?.exerciseName }}”，请按实际情况修改。</p>
-        <el-select v-if="actionMessage?.action" v-model="actionMessage.action.exercise" style="width: 100%" @change="onExerciseChange(actionMessage.action)">
-          <el-option v-for="item in exerciseOptions" :key="item.code" :label="item.name" :value="item.code" />
+        <p>支持多种健身动作的视频分析。</p>
+        <p class="action-default-note">如果未能识别动作，或识别结果不准确，请搜索并选择视频中的实际动作。</p>
+        <el-select v-if="actionMessage?.action" v-model="actionMessage.action.exercise" style="width: 100%" filterable placeholder="请选择或搜索动作" @change="onExerciseChange(actionMessage.action)">
+          <el-option v-for="item in exerciseOptions" :key="item.code" :label="item.enabled === false ? `${item.name}（暂不可分析）` : item.name" :value="item.code" :disabled="item.enabled === false" />
         </el-select>
+        <p class="action-default-note">可搜索完整动作库；仅已启用视频分析的动作可以确认。</p>
+        <div class="action-manual-actions">
+          <el-button @click="cancelActionSelection">取消</el-button>
+          <el-button type="primary" :disabled="!actionMessage?.action?.exercise" @click="confirmAction">开始分析</el-button>
+        </div>
       </div>
       <template #footer>
         <template v-if="actionDialogMode === 'confirm'">
-          <el-button @click="actionDialogMode = 'manual'">否，重新选择</el-button>
+          <el-button @click="chooseActionManually">不确定，手动选择</el-button>
           <el-button type="primary" @click="confirmAction">是，开始分析</el-button>
         </template>
-        <el-button v-else-if="actionDialogMode === 'unsupported'" type="primary" @click="actionDialogMode = 'manual'">选择支持的动作</el-button>
-        <el-button v-else-if="actionDialogMode === 'manual'" type="primary" @click="confirmAction">开始分析</el-button>
+        <el-button v-else-if="actionDialogMode === 'unsupported'" type="primary" @click="chooseActionManually">手动选择动作</el-button>
       </template>
     </el-dialog>
 
@@ -250,12 +254,34 @@ function clearPendingAttachment() {
 }
 
 const {
-  exerciseOptions, supportedExerciseNames, exerciseName, defaultExercise,
+  exerciseOptions, supportedExerciseNames, exerciseName,
   recognizedExerciseCode, loadSupportedExercises,
 } = useSupportedExercises()
 
 function onExerciseChange(action: ActionConfirmation) {
   action.exerciseName = exerciseName(action.exercise)
+}
+
+function chooseActionManually() {
+  if (actionMessage.value?.action) {
+    actionMessage.value.action.exercise = ''
+    actionMessage.value.action.exerciseName = ''
+  }
+  actionDialogMode.value = 'manual'
+}
+
+function cancelActionSelection() {
+  actionDialogVisible.value = false
+  if (actionMessage.value) {
+    actionMessage.value.action = undefined
+    actionMessage.value.thinking = false
+    actionMessage.value.content = '已取消本次视频分析。'
+  }
+  actionMessage.value = undefined
+}
+
+function onActionDialogClose() {
+  if (actionDialogMode.value !== 'loading') cancelActionSelection()
 }
 
 function imageResultText(result: any): string {
@@ -371,7 +397,7 @@ async function prepareVideoAnalysis(reply: Message, attachment: ChatAttachment) 
       reply.content = recognizedName
         ? `当前暂不支持「${recognizedName}」的视频计数与规范评分，可以选择其他已启用动作。`
         : '暂时无法自动判断动作，请手动选择本次要分析的动作。'
-      reply.action = { ...defaultExercise(), attachment, busy: false }
+      reply.action = { exercise: '', exerciseName: '', attachment, busy: false }
       actionDialogMode.value = 'unsupported'
       return
     }
@@ -382,8 +408,8 @@ async function prepareVideoAnalysis(reply: Message, attachment: ChatAttachment) 
       : '暂时无法自动判断动作，请手动选择本次要分析的动作。'
     actionDialogMode.value = recognizedName ? 'confirm' : 'manual'
   } catch {
-    reply.action = { ...defaultExercise(), attachment, busy: false }
-    reply.content = '动作自动识别暂时不可用，请从已启用动作中手动选择。'
+    reply.action = { exercise: '', exerciseName: '', attachment, busy: false }
+    reply.content = '动作自动识别暂时不可用，请从动作库中手动选择实际动作。'
     actionDialogMode.value = 'manual'
   } finally {
     reply.thinking = false
@@ -409,6 +435,11 @@ function analysisResultText(result: any): string {
 
 async function confirmAction() {
   if (!actionMessage.value) return
+  if (!actionMessage.value.action?.exercise) {
+    ElMessage.warning('请先选择视频中的实际动作')
+    return
+  }
+  actionDialogMode.value = 'loading'
   actionDialogVisible.value = false
   await analyzeVideo(actionMessage.value)
 }
@@ -595,6 +626,8 @@ async function send() {
 .action-candidate h3 { margin: 10px 0; color: #303645; font-size: 24px; }
 .action-candidate p { margin: 6px 0; font-size: 13px; }
 .action-manual p { margin-bottom: 12px; color: #606266; font-size: 13px; }
+.action-manual-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.action-manual-actions :deep(.el-button) { margin: 0; }
 .action-confirmation { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #edf0f5; }
 .action-confirmation :deep(.el-select) { width: 100%; }
 .action-confirmation :deep(.el-button) { width: 100%; margin: 0; }
