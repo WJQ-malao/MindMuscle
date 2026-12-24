@@ -3,6 +3,9 @@
     <div class="page-content">
       <router-view />
     </div>
+    <footer class="icp-footer">
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">粤ICP备2026213331号-1</a>
+    </footer>
     <nav class="tab-bar">
       <router-link v-for="t in tabs" :key="t.path" :to="t.path" class="tab"
                    :class="{ active: t.match ? $route.path.startsWith(t.path) : $route.path === t.path }">
@@ -97,6 +100,14 @@ const tabs = computed(() => (role === 'ADMIN' ? adminTabs : userTabs))
   padding: 12px 12px 16px;
   overflow-y: auto;
 }
+.icp-footer {
+  text-align: center;
+  padding: 4px 0 8px;
+  font-size: 11px;
+  color: #909399;
+  background: #f5f6fa;
+}
+.icp-footer a { color: inherit; text-decoration: none; }
 /* 底部导航：sticky 而非 fixed。微信/Android WebView 对 fixed+transform 有合成层bug，
    滚动后底栏会悬空；sticky 在文档流内贴底，配合 mobile-layout 的 min-height:100vh 表现稳定 */
 .tab-bar {

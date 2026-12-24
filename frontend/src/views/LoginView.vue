@@ -79,6 +79,10 @@
       <div class="panel-foot">欢迎页过渡 · 登录成功后将进入系统</div>
     </main>
 
+    <footer v-show="!splash.show" class="login-icp">
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">粤ICP备2026213331号-1</a>
+    </footer>
+
     <!-- 登录成功欢迎过渡页（科技风：深空底 + 网格 + 三环流转能量核，停留 ~2 秒后渐变进入系统） -->
     <transition name="splash">
       <div v-if="splash.show" class="splash" :class="{ leaving: splash.leaving }">
@@ -369,6 +373,12 @@ function isMobile() {
 }
 .submit:hover { opacity: 0.93; transform: translateY(-1px); }
 .panel-foot { margin-top: 18px; font-size: 12px; color: #b0b5bf; }
+.login-icp {
+  position: absolute; left: 0; right: 0; bottom: 10px; z-index: 2;
+  text-align: center; font-size: 12px; color: #909399; pointer-events: none;
+}
+.login-icp a { color: inherit; text-decoration: none; pointer-events: auto; }
+.login-icp a:hover { color: #409eff; text-decoration: underline; }
 
 /* ===== 欢迎过渡页（科技风） ===== */
 .splash {
