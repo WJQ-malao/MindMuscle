@@ -5,6 +5,7 @@
     </div>
     <footer class="icp-footer">
       <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">粤ICP备2026213331号-1</a>
+      <a href="https://beian.mps.gov.cn/#/query/webSearch?code=44152102000215" rel="noreferrer" target="_blank">粤公网安备44152102000215号</a>
     </footer>
     <nav class="tab-bar">
       <router-link v-for="t in tabs" :key="t.path" :to="t.path" class="tab"
@@ -101,8 +102,11 @@ const tabs = computed(() => (role === 'ADMIN' ? adminTabs : userTabs))
   overflow-y: auto;
 }
 .icp-footer {
-  text-align: center;
-  padding: 4px 0 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 12px 8px;
   font-size: 11px;
   color: #909399;
   background: #f5f6fa;

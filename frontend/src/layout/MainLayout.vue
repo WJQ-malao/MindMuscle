@@ -58,6 +58,7 @@
       </el-main>
       <el-footer class="icp-footer" height="32px">
         <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">粤ICP备2026213331号-1</a>
+        <a href="https://beian.mps.gov.cn/#/query/webSearch?code=44152102000215" rel="noreferrer" target="_blank">粤公网安备44152102000215号</a>
       </el-footer>
     </el-container>
   </el-container>
@@ -180,7 +181,7 @@ watch(() => route.fullPath, loadUnread)
   display: inline-flex; align-items: center; justify-content: center;
 }
 .main { background: #f5f6fa; padding: 20px; animation: mmPageIn 0.5s ease both; }
-.icp-footer { display: flex; align-items: center; justify-content: center; font-size: 12px; color: #909399; background: #f5f6fa; }
+.icp-footer { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 12px; color: #909399; background: #f5f6fa; }
 .icp-footer a { color: inherit; text-decoration: none; }
 .icp-footer a:hover { color: #409eff; text-decoration: underline; }
 @keyframes mmPageIn {

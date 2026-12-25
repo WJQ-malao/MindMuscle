@@ -81,6 +81,7 @@
 
     <footer v-show="!splash.show" class="login-icp">
       <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">粤ICP备2026213331号-1</a>
+      <a href="https://beian.mps.gov.cn/#/query/webSearch?code=44152102000215" rel="noreferrer" target="_blank">粤公网安备44152102000215号</a>
     </footer>
 
     <!-- 登录成功欢迎过渡页（科技风：深空底 + 网格 + 三环流转能量核，停留 ~2 秒后渐变进入系统） -->
@@ -375,7 +376,8 @@ function isMobile() {
 .panel-foot { margin-top: 18px; font-size: 12px; color: #b0b5bf; }
 .login-icp {
   position: absolute; left: 0; right: 0; bottom: 10px; z-index: 2;
-  text-align: center; font-size: 12px; color: #909399; pointer-events: none;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
+  font-size: 12px; color: #909399; pointer-events: none;
 }
 .login-icp a { color: inherit; text-decoration: none; pointer-events: auto; }
 .login-icp a:hover { color: #409eff; text-decoration: underline; }
